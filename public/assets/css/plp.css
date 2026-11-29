@@ -525,6 +525,10 @@
 }
 
 @media (max-width: 767.98px) {
+    .plp-page > .container {
+        padding-inline: 1rem;
+    }
+
     .plp-toolbar-side {
         flex-wrap: wrap;
         white-space: normal;
@@ -535,6 +539,25 @@
     .plp-sort-form {
         white-space: normal;
         max-width: 100%;
+    }
+
+    .plp-product-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.85rem 0.75rem;
+        margin: 0;
+        width: 100%;
+    }
+
+    .plp-product-grid > [class*="col-"] {
+        width: auto;
+        max-width: none;
+        padding: 0;
+        margin-bottom: 0;
+    }
+
+    .plp-product-grid > .col-12 {
+        grid-column: 1 / -1;
     }
 }
 
