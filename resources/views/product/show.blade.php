@@ -72,17 +72,24 @@
         overflow-x: hidden;
         overflow-y: hidden;
         overscroll-behavior: contain;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(25, 48, 73, 0.45) transparent;
     }
     #oneProduct .thumb-scroll-container.is-scrollable {
         overflow-y: auto;
+    }
+    @supports not selector(::-webkit-scrollbar) {
+        #oneProduct .thumb-scroll-container.is-scrollable {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(25, 48, 73, 0.45) transparent;
+        }
     }
     #oneProduct .thumb-scroll-container::-webkit-scrollbar {
         width: 4px;
         height: 0;
     }
-    #oneProduct .thumb-scroll-container::-webkit-scrollbar-button {
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-button,
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-button:single-button,
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-button:vertical:start:decrement,
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-button:vertical:end:increment {
         display: none;
         width: 0;
         height: 0;
