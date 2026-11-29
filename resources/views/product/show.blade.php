@@ -23,14 +23,15 @@
     }
 
     .pdp-gallery {
-        display: flex;
-        flex-direction: row;
-        align-items: flex-start;
+        display: grid;
+        grid-template-columns: 80px minmax(0, 1fr);
+        align-items: start;
         gap: 12px;
         direction: ltr;
     }
     .pdp-gallery .img-main-container {
-        flex: 1;
+        grid-column: 2;
+        grid-row: 1;
         min-width: 0;
         margin-bottom: 0;
         display: flex;
@@ -61,13 +62,16 @@
     #oneProduct .thumb-scroll-container {
         display: flex;
         flex-direction: column;
-        flex: 0 0 80px;
+        grid-column: 1;
+        grid-row: 1;
         width: 80px;
-        max-height: 82vh;
+        height: 0;
+        min-height: 100%;
         gap: 8px;
         padding: 0;
         overflow-x: hidden;
         overflow-y: auto;
+        overscroll-behavior: contain;
     }
     #oneProduct .img-oneProduct-sub {
         width: 100%;
@@ -250,8 +254,10 @@
     }
 
     @media (max-width: 575.98px) {
+        .pdp-gallery {
+            grid-template-columns: 64px minmax(0, 1fr);
+        }
         #oneProduct .thumb-scroll-container {
-            flex: 0 0 64px;
             width: 64px;
         }
     }

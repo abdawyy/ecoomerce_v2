@@ -981,7 +981,7 @@ form.product-fav-form:has(.product-page-fav) {
     gap: 0.75rem;
 }
 
-.hero-cta {
+.hero-content .hero-cta {
     border-radius: 4px;
     min-width: 180px;
     padding: 0.85rem 1.75rem;
@@ -992,7 +992,6 @@ form.product-fav-form:has(.product-page-fav) {
     letter-spacing: 0.16em;
     line-height: 1;
     text-transform: uppercase;
-    box-shadow: none;
     transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
 }
 
