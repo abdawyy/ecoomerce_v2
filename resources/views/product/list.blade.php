@@ -41,7 +41,15 @@
             <div class="plp-toolbar-side">
                 <p class="plp-count">{{ __('web.products_count', ['count' => $data->total()]) }}</p>
                 <span class="plp-toolbar-sep d-none d-md-inline" aria-hidden="true">|</span>
-                <form method="GET" action="{{ route('product.List', ($id && ! request()->has('category_id')) ? ['id' => $id] : []) }}" class="plp-sort-form d-none d-md-flex align-items-center gap-2">
+                @php
+                    $currentSort = $sort ?? 'newest';
+                    $sortOptions = [
+                        'newest' => __('web.sort_newest'),
+                        'price_asc' => __('web.sort_price_asc'),
+                        'price_desc' => __('web.sort_price_desc'),
+                    ];
+                @endphp
+                <form method="GET" action="{{ route('product.List', ($id && ! request()->has('category_id')) ? ['id' => $id] : []) }}" class="plp-sort-form">
                     @foreach (request()->except('sort', 'page') as $key => $value)
                         @foreach ((array) $value as $item)
                             @if (is_scalar($item) && $item !== '')
@@ -49,12 +57,20 @@
                             @endif
                         @endforeach
                     @endforeach
-                    <label for="sort" class="plp-sort-label mb-0">{{ __('web.sort_by') }}</label>
-                    <select name="sort" id="sort" class="plp-sort-select" onchange="this.form.requestSubmit()">
-                        <option value="newest" @selected(($sort ?? 'newest') === 'newest')>{{ __('web.sort_newest') }}</option>
-                        <option value="price_asc" @selected(($sort ?? '') === 'price_asc')>{{ __('web.sort_price_asc') }}</option>
-                        <option value="price_desc" @selected(($sort ?? '') === 'price_desc')>{{ __('web.sort_price_desc') }}</option>
-                    </select>
+                    <div class="plp-sort-menu">
+                        <button type="button" class="plp-sort-toggle" aria-expanded="false" aria-haspopup="listbox">
+                            <span class="plp-sort-label">{{ __('web.sort_by') }}</span>
+                            <span class="plp-sort-current">{{ $sortOptions[$currentSort] ?? $sortOptions['newest'] }}</span>
+                            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                        </button>
+                        <div class="plp-sort-panel" hidden role="listbox">
+                            @foreach ($sortOptions as $value => $label)
+                                <button type="submit" name="sort" value="{{ $value }}" class="plp-sort-option {{ $currentSort === $value ? 'is-selected' : '' }}" role="option" aria-selected="{{ $currentSort === $value ? 'true' : 'false' }}">
+                                    {{ $label }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
                 </form>
 
                 <button class="btn btn-dark btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFilterPanel">
@@ -200,6 +216,29 @@
 
 @push('scripts')
 <script>
+    document.addEventListener('click', function (event) {
+        var menu = event.target.closest('.plp-sort-menu');
+        var toggle = event.target.closest('.plp-sort-toggle');
+        document.querySelectorAll('.plp-sort-menu').forEach(function (openMenu) {
+            if (openMenu === menu && toggle) {
+                return;
+            }
+            var panel = openMenu.querySelector('.plp-sort-panel');
+            var button = openMenu.querySelector('.plp-sort-toggle');
+            if (panel) panel.hidden = true;
+            if (button) button.setAttribute('aria-expanded', 'false');
+        });
+        if (!toggle || !menu) {
+            return;
+        }
+        var panel = menu.querySelector('.plp-sort-panel');
+        if (!panel) {
+            return;
+        }
+        panel.hidden = !panel.hidden;
+        toggle.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+    });
+
     document.addEventListener('change', function (event) {
         const input = event.target;
         if (input.matches && input.matches('.plp-filter-check input, .filter-form input[name="on_sale"]')) {

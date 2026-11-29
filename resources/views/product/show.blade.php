@@ -247,7 +247,7 @@
         align-items: center;
         justify-content: center;
         direction: ltr;
-        touch-action: none;
+        touch-action: pan-x pan-y pinch-zoom;
         overscroll-behavior: none;
     }
 
@@ -258,6 +258,7 @@
         object-fit: contain;
         user-select: none;
         -webkit-user-drag: none;
+        touch-action: pinch-zoom;
     }
 
     .pdp-lightbox-nav,
@@ -660,13 +661,23 @@
 
         let startX = null;
         let pointerId = null;
+        let pointers = 0;
         overlay.addEventListener('pointerdown', function (event) {
+            pointers += 1;
             if (event.target.closest('.pdp-lightbox-nav, .pdp-lightbox-close')) return;
+            if (pointers > 1 || event.ctrlKey) {
+                startX = null;
+                return;
+            }
             startX = event.clientX;
             pointerId = event.pointerId;
         });
         overlay.addEventListener('pointerup', function (event) {
-            if (startX === null || event.pointerId !== pointerId) return;
+            pointers = Math.max(0, pointers - 1);
+            if (startX === null || event.pointerId !== pointerId || pointers > 0) {
+                startX = null;
+                return;
+            }
             const delta = event.clientX - startX;
             startX = null;
             if (Math.abs(delta) < 40) return;
@@ -674,7 +685,10 @@
             show(delta < 0 ? index + 1 : index - 1);
             window.setTimeout(function () { overlay.dataset.swiped = '0'; }, 0);
         });
-        overlay.addEventListener('pointercancel', function () { startX = null; });
+        overlay.addEventListener('pointercancel', function () {
+            pointers = Math.max(0, pointers - 1);
+            startX = null;
+        });
     }
 
     function selectedStock() {

@@ -26,10 +26,11 @@
 .plp-toolbar-side {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.7rem;
     margin-inline-start: auto;
-    flex-shrink: 0;
-    white-space: nowrap;
+    flex-shrink: 1;
+    min-width: 0;
 }
 
 .plp-count {
@@ -44,29 +45,76 @@
 
 .plp-sort-form {
     flex-shrink: 0;
-    white-space: nowrap;
+    position: relative;
+}
+
+.plp-sort-menu {
+    position: relative;
+}
+
+.plp-sort-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 100%;
+    border: 1px solid var(--brand-navy, #193049);
+    background: var(--brand-cream, #fcf4e9);
+    color: var(--brand-navy, #193049);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.2;
+    box-shadow: 0 4px 14px rgba(25, 48, 73, 0.08);
+}
+
+.plp-sort-toggle .bi {
+    font-size: 0.7rem;
+    opacity: 0.7;
 }
 
 .plp-sort-label {
     white-space: nowrap;
     color: var(--brand-muted, #5c6b7c);
-    font-size: 0.88rem;
+    font-size: 0.78rem;
+    font-weight: 500;
     margin: 0;
 }
 
-.plp-sort-select {
-    border: 1px solid var(--brand-border, #e4d5c3);
-    background: transparent;
-    color: var(--brand-navy, #193049);
-    border-radius: 999px;
-    padding: 7px 32px 7px 14px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    max-width: 100%;
+.plp-sort-current {
+    white-space: nowrap;
 }
 
-[dir="rtl"] .plp-sort-select {
-    padding: 7px 14px 7px 32px;
+.plp-sort-panel {
+    position: absolute;
+    inset-inline-end: 0;
+    top: calc(100% + 8px);
+    z-index: 20;
+    min-width: 220px;
+    padding: 6px;
+    border: 1px solid var(--brand-navy, #193049);
+    border-radius: 14px;
+    background: var(--brand-cream, #fcf4e9);
+    box-shadow: 0 12px 28px rgba(25, 48, 73, 0.16);
+}
+
+.plp-sort-option {
+    display: block;
+    width: 100%;
+    text-align: start;
+    border: 0;
+    background: transparent;
+    color: var(--brand-navy, #193049);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.plp-sort-option.is-selected,
+.plp-sort-option:hover {
+    background: var(--brand-navy, #193049);
+    color: var(--brand-cream, #fcf4e9);
 }
 
 .plp-filter-bar {

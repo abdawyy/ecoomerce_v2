@@ -101,49 +101,101 @@
     .home-card-grid {
         display: grid;
         grid-template-columns: repeat(var(--home-card-count, 1), minmax(0, 1fr));
-        gap: 1.25rem;
+        gap: 1.75rem;
     }
 
     .home-card-grid .category-box {
         min-height: 0;
         height: auto;
-        aspect-ratio: 4 / 3;
+        aspect-ratio: 3 / 4;
+        border-radius: 4px;
+        transition: none;
+    }
+
+    .home-card-grid .category-img {
+        object-fit: cover;
+        transition: transform 0.7s ease;
+    }
+
+    .home-card-grid .category-box:hover .category-img {
+        transform: scale(1.045);
     }
 
     .home-card-grid .category-overlay {
-        padding: clamp(0.85rem, 1.6vw, 2.5rem);
-    }
-
-    .home-card-grid .category-overlay h3 {
-        font-size: clamp(0.95rem, calc(2.8vw - (var(--home-card-count) * 0.22vw)), 2.15rem);
-        margin-bottom: clamp(0.35rem, 0.8vw, 1rem) !important;
+        padding: clamp(1.1rem, 2vw, 1.75rem);
+        background: linear-gradient(to top, rgba(21, 34, 56, 0.78) 0%, rgba(21, 34, 56, 0.28) 38%, rgba(21, 34, 56, 0) 58%);
     }
 
     .home-card-grid .category-box:hover .category-overlay {
-        padding-bottom: clamp(1rem, 2vw, 3.1rem);
+        padding-bottom: clamp(1.1rem, 2vw, 1.75rem);
+    }
+
+    .home-card-grid .category-overlay h3 {
+        font-family: var(--font-display);
+        font-weight: 500;
+        color: #F7EFE6 !important;
+        font-size: clamp(1.15rem, 1.8vw, 1.85rem);
+        line-height: 1.15;
+        letter-spacing: 0.02em;
+        text-shadow: none;
+        margin-bottom: 0.65rem !important;
+    }
+
+    .home-card-grid .category-overlay h3::before {
+        content: "";
+        display: block;
+        width: 2rem;
+        height: 1px;
+        margin-bottom: 0.7rem;
+        background: #c4b08a;
     }
 
     .home-card-grid .home-card-cta {
-        font-size: clamp(0.72rem, calc(1.2vw - (var(--home-card-count) * 0.06vw)), 1rem);
-        padding: clamp(0.28rem, 0.45vw, 0.5rem) clamp(0.7rem, 1vw, 1.5rem);
+        display: inline-block;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: #F7EFE6;
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
         white-space: nowrap;
+        box-shadow: none;
+    }
+
+    .home-card-grid .home-card-cta::after {
+        content: "";
+        display: block;
+        width: 0;
+        height: 1px;
+        margin-top: 0.35rem;
+        background: #F7EFE6;
+        transition: width 0.35s ease;
+    }
+
+    .home-card-grid .category-box:hover .home-card-cta::after {
+        width: 100%;
     }
 
     @media (min-width: 768px) {
         .home-card-grid[data-count="5"],
         .home-card-grid[data-count="6"] {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(6, minmax(0, 1fr));
         }
 
-        .home-card-grid[data-count="5"] .category-overlay h3,
-        .home-card-grid[data-count="6"] .category-overlay h3 {
-            font-size: clamp(1.15rem, 1.7vw, 1.75rem);
+        .home-card-grid[data-count="5"] .category-box,
+        .home-card-grid[data-count="6"] .category-box {
+            grid-column: span 2;
         }
 
-        .home-card-grid[data-count="5"] .home-card-cta,
-        .home-card-grid[data-count="6"] .home-card-cta {
-            font-size: clamp(0.85rem, 1vw, 1rem);
-            padding: 0.45rem 1.1rem;
+        .home-card-grid[data-count="5"] .category-box:nth-child(4) {
+            grid-column: 2 / span 2;
+        }
+
+        .home-card-grid[data-count="5"] .category-box:nth-child(5) {
+            grid-column: 4 / span 2;
         }
     }
 
@@ -152,31 +204,34 @@
         .home-card-grid[data-count="5"],
         .home-card-grid[data-count="6"] {
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 0.75rem;
+            gap: 0.85rem;
         }
 
         .home-card-grid[data-count="1"] {
             grid-template-columns: 1fr;
         }
 
-        .home-card-grid .category-box,
-        .home-card-grid[data-count="5"] .category-box,
-        .home-card-grid[data-count="6"] .category-box {
-            aspect-ratio: 3 / 4;
-            min-height: 0;
+        .home-card-grid .category-box:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+            width: 100%;
+            max-width: calc(50% - 0.425rem);
+            justify-self: center;
+        }
+
+        .home-card-grid[data-count="1"] .category-box:last-child:nth-child(odd) {
+            max-width: none;
         }
 
         .home-card-grid .category-overlay {
-            padding: 0.85rem;
+            padding: 0.95rem;
         }
 
         .home-card-grid .category-overlay h3 {
-            font-size: clamp(0.95rem, 4.2vw, 1.35rem);
+            font-size: clamp(1rem, 4.2vw, 1.35rem);
         }
 
-        .home-card-grid .home-card-cta {
-            font-size: 0.78rem;
-            padding: 0.3rem 0.75rem;
+        .home-card-grid .home-card-cta::after {
+            width: 2rem;
         }
     }
 </style>
@@ -248,8 +303,8 @@
                     <span class="category-img-fill" aria-hidden="true" style="background-image: url('{{ $tile['image'] }}')"></span>
                     <img src="{{ $tile['image'] }}" class="category-img" alt="{{ $tile['name'] }}">
                     <div class="category-overlay">
-                        <h3 class="fw-bold text-white">{{ $tile['name'] }}</h3>
-                        <span class="btn btn-light rounded-pill fw-bold home-card-cta">
+                        <h3>{{ $tile['name'] }}</h3>
+                        <span class="home-card-cta">
                             {{ __('web.see_details') }}
                         </span>
                     </div>
