@@ -1010,15 +1010,15 @@ form.product-fav-form:has(.product-page-fav) {
 }
 
 .hero-content .btn-light {
-    background-color: transparent !important;
+    background-color: #F7EFE6 !important;
     border-color: #F7EFE6 !important;
-    color: #F7EFE6 !important;
+    color: #152238 !important;
 }
 
 .hero-content .btn-light:hover,
 .hero-content .btn-light:focus-visible {
-    background-color: #F7EFE6 !important;
-    border-color: #F7EFE6 !important;
+    background-color: #EFE4D4 !important;
+    border-color: #EFE4D4 !important;
     color: #152238 !important;
 }
 
