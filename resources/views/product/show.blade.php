@@ -70,8 +70,32 @@
         gap: 8px;
         padding: 0;
         overflow-x: hidden;
-        overflow-y: auto;
+        overflow-y: hidden;
         overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(25, 48, 73, 0.45) transparent;
+    }
+    #oneProduct .thumb-scroll-container.is-scrollable {
+        overflow-y: auto;
+    }
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar {
+        width: 4px;
+        height: 0;
+    }
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-thumb {
+        background: rgba(25, 48, 73, 0.4);
+        border-radius: 999px;
+    }
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-thumb:hover {
+        background: rgba(25, 48, 73, 0.65);
     }
     #oneProduct .img-oneProduct-sub {
         width: 100%;
@@ -585,6 +609,27 @@
     @endif
 
     /* Image Gallery Logic */
+    function syncThumbScroll() {
+        const box = document.querySelector('#oneProduct .thumb-scroll-container');
+        if (!box) return;
+        box.classList.remove('is-scrollable');
+        const needs = box.scrollHeight > box.clientHeight + 1;
+        box.classList.toggle('is-scrollable', needs);
+    }
+
+    const thumbBox = document.querySelector('#oneProduct .thumb-scroll-container');
+    if (thumbBox) {
+        const thumbImages = thumbBox.querySelectorAll('img');
+        const mainImage = document.getElementById('mainImage');
+        syncThumbScroll();
+        window.addEventListener('resize', syncThumbScroll);
+        thumbImages.forEach(function (img) {
+            if (!img.complete) img.addEventListener('load', syncThumbScroll);
+        });
+        if (mainImage && !mainImage.complete) mainImage.addEventListener('load', syncThumbScroll);
+        window.requestAnimationFrame(syncThumbScroll);
+    }
+
     function changeMainImage(img) {
         var main = document.getElementById('mainImage');
         if (!main || main.src === img.src) {
