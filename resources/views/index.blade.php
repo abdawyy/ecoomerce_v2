@@ -210,9 +210,7 @@
         .home-card-grid[data-count="5"] > .category-box:nth-child(5) {
             grid-column: 4 / span 2;
         }
-    }
 
-    @media (any-hover: hover) and (min-width: 768px) {
         .home-card-grid .home-card-cta {
             opacity: 0;
             transform: translateY(6px);
