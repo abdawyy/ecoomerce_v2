@@ -587,20 +587,20 @@ body {
 /* --- One Product Page --- */
 #oneProduct .img-oneProduct {
     border-radius: 14px;
-    width: auto;
-    max-width: 100%;
-    height: auto;
-    max-height: 82vh;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
     aspect-ratio: auto;
     object-fit: contain;
-    margin-inline: auto;
+    margin: 0;
 }
 
 #oneProduct .img-oneProduct-sub {
     border-radius: 14px;
     width: 100%;
     height: auto;
-    aspect-ratio: auto;
+    aspect-ratio: 3 / 4;
     object-fit: contain;
 }
 
