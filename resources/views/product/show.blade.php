@@ -25,7 +25,7 @@
     .pdp-gallery {
         display: flex;
         flex-direction: row;
-        align-items: stretch;
+        align-items: flex-start;
         gap: 12px;
         direction: ltr;
     }
@@ -33,43 +33,49 @@
         flex: 1;
         min-width: 0;
         margin-bottom: 0;
+        display: flex;
+        justify-content: center;
     }
-    .img-main-container {
+    #oneProduct .img-main-container {
         border-radius: 14px;
         overflow: hidden;
-        background: var(--brand-soft);
+        background: transparent;
         scroll-margin-top: calc(var(--header-height, 136px) + 12px);
     }
-    .img-oneProduct {
+    #oneProduct .img-oneProduct {
         display: block;
-        width: 100%;
+        width: auto;
+        max-width: 100%;
         height: auto;
-        aspect-ratio: 4 / 5;
+        max-height: 82vh;
+        aspect-ratio: auto;
         object-fit: contain;
         object-position: center;
-        background: var(--brand-soft);
+        background: transparent;
+        margin-inline: auto;
         opacity: 1;
         transition: opacity 0.25s ease;
     }
-    .img-oneProduct.is-fading { opacity: 0; }
+    #oneProduct .img-oneProduct.is-fading { opacity: 0; }
 
-    .thumb-scroll-container {
+    #oneProduct .thumb-scroll-container {
         display: flex;
         flex-direction: column;
         flex: 0 0 80px;
         width: 80px;
+        max-height: 82vh;
         gap: 8px;
         padding: 0;
         overflow-x: hidden;
         overflow-y: auto;
     }
-    .img-oneProduct-sub {
-        width: 80px;
+    #oneProduct .img-oneProduct-sub {
+        width: 100%;
         height: auto;
-        aspect-ratio: 4 / 5;
-        flex: 1 1 0;
-        min-height: 64px;
-        max-height: 120px;
+        aspect-ratio: auto;
+        flex: 0 0 auto;
+        min-height: 0;
+        max-height: none;
         object-fit: contain;
         object-position: center;
         background: var(--brand-soft);
@@ -78,7 +84,7 @@
         cursor: pointer;
         transition: border-color 0.2s ease, opacity 0.2s ease;
     }
-    .img-selected { border-color: var(--brand-black); }
+    #oneProduct .img-selected { border-color: var(--brand-black); opacity: 1; }
 
     .stock-badge {
         border: 1px solid #28a745;
@@ -244,14 +250,9 @@
     }
 
     @media (max-width: 575.98px) {
-        .thumb-scroll-container {
+        #oneProduct .thumb-scroll-container {
             flex: 0 0 64px;
             width: 64px;
-        }
-        .img-oneProduct-sub {
-            width: 64px;
-            min-height: 52px;
-            max-height: 96px;
         }
     }
 
