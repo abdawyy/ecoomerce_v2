@@ -43,6 +43,13 @@
     color: var(--brand-border, #e4d5c3);
 }
 
+.plp-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+}
+
 .plp-sort-form {
     flex-shrink: 0;
     position: relative;

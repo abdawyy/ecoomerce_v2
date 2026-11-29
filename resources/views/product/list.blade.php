@@ -49,6 +49,7 @@
                         'price_desc' => __('web.sort_price_desc'),
                     ];
                 @endphp
+                <div class="plp-toolbar-actions">
                 <form method="GET" action="{{ route('product.List', ($id && ! request()->has('category_id')) ? ['id' => $id] : []) }}" class="plp-sort-form">
                     @foreach (request()->except('sort', 'page') as $key => $value)
                         @foreach ((array) $value as $item)
@@ -76,6 +77,7 @@
                 <button class="btn btn-dark btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFilterPanel">
                     <i class="fas fa-sliders-h me-2"></i>{{ __('web.filter') }}
                 </button>
+                </div>
             </div>
         </div>
 
