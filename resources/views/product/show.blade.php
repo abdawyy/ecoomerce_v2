@@ -23,14 +23,15 @@
     }
 
     .pdp-gallery {
-        display: flex;
-        flex-direction: row;
-        align-items: flex-start;
+        display: grid;
+        grid-template-columns: 80px minmax(0, 1fr);
+        align-items: start;
         gap: 12px;
         direction: ltr;
     }
     .pdp-gallery .img-main-container {
-        flex: 1;
+        grid-column: 2;
+        grid-row: 1;
         min-width: 0;
         margin-bottom: 0;
         display: flex;
@@ -61,13 +62,47 @@
     #oneProduct .thumb-scroll-container {
         display: flex;
         flex-direction: column;
-        flex: 0 0 80px;
+        grid-column: 1;
+        grid-row: 1;
         width: 80px;
-        max-height: 82vh;
+        height: 0;
+        min-height: 100%;
         gap: 8px;
         padding: 0;
         overflow-x: hidden;
+        overflow-y: hidden;
+        overscroll-behavior: contain;
+    }
+    #oneProduct .thumb-scroll-container.is-scrollable {
         overflow-y: auto;
+    }
+    @supports not selector(::-webkit-scrollbar) {
+        #oneProduct .thumb-scroll-container.is-scrollable {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(25, 48, 73, 0.45) transparent;
+        }
+    }
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar {
+        width: 4px;
+        height: 0;
+    }
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-button,
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-button:single-button,
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-button:vertical:start:decrement,
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-button:vertical:end:increment {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-thumb {
+        background: rgba(25, 48, 73, 0.4);
+        border-radius: 999px;
+    }
+    #oneProduct .thumb-scroll-container::-webkit-scrollbar-thumb:hover {
+        background: rgba(25, 48, 73, 0.65);
     }
     #oneProduct .img-oneProduct-sub {
         width: 100%;
@@ -312,8 +347,10 @@
     }
 
     @media (max-width: 575.98px) {
+        .pdp-gallery {
+            grid-template-columns: 64px minmax(0, 1fr);
+        }
         #oneProduct .thumb-scroll-container {
-            flex: 0 0 64px;
             width: 64px;
         }
     }
@@ -572,6 +609,27 @@
     @endif
 
     /* Image Gallery Logic */
+    function syncThumbScroll() {
+        const box = document.querySelector('#oneProduct .thumb-scroll-container');
+        if (!box) return;
+        box.classList.remove('is-scrollable');
+        const needs = box.scrollHeight > box.clientHeight + 1;
+        box.classList.toggle('is-scrollable', needs);
+    }
+
+    const thumbBox = document.querySelector('#oneProduct .thumb-scroll-container');
+    if (thumbBox) {
+        const thumbImages = thumbBox.querySelectorAll('img');
+        const mainImage = document.getElementById('mainImage');
+        syncThumbScroll();
+        window.addEventListener('resize', syncThumbScroll);
+        thumbImages.forEach(function (img) {
+            if (!img.complete) img.addEventListener('load', syncThumbScroll);
+        });
+        if (mainImage && !mainImage.complete) mainImage.addEventListener('load', syncThumbScroll);
+        window.requestAnimationFrame(syncThumbScroll);
+    }
+
     function changeMainImage(img) {
         var main = document.getElementById('mainImage');
         if (!main || main.src === img.src) {
