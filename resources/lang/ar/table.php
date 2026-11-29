@@ -35,7 +35,9 @@ return [
         'active' => 'الحالة',
     ],
     'status_highest' => 'الأعلى',
-'status_normal'  => 'عادي',
+    'status_normal'  => 'عادي',
+    'status_strip' => 'الشريط',
+    'status_on_strip' => 'في الشريط',
 
     'view' => 'عرض',
     'edit' => 'تعديل',

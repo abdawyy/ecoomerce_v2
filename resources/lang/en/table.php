@@ -47,7 +47,9 @@ return [
     'status_active' => 'Active',
     'status_inactive' => 'Inactive',
     'status_highest' => 'Highest',
-'status_normal'  => 'Normal',
+    'status_normal'  => 'Normal',
+    'status_strip' => 'Strip',
+    'status_on_strip' => 'On strip',
 
 
 ];

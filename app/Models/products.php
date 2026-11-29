@@ -22,6 +22,8 @@ class products extends Model
        'season_id',
        'is_active',
        'is_highest',
+       'show_on_strip',
+       'strip_flagged_at',
        'guide_id',
        'slug',
        'meta_title_en',
@@ -33,6 +35,11 @@ class products extends Model
 
     ];
     protected $table = 'products';
+
+    protected $casts = [
+        'show_on_strip' => 'boolean',
+        'strip_flagged_at' => 'datetime',
+    ];
 
     public function scopeSellable($query)
     {

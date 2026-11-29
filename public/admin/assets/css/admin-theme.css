@@ -856,6 +856,11 @@ body.admin-body:has(.admin-auth-page) {
     width: 100%;
 }
 
+.table-actions form.js-product-toggle {
+    display: contents;
+    margin: 0;
+}
+
 .table-actions > .btn,
 .table-actions > a.btn,
 .table-actions-form .btn,

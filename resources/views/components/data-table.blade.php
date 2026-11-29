@@ -73,7 +73,8 @@
                                             $actionsAlign = $isArabic ? 'justify-content-start' : 'justify-content-end';
                                             $actionCount = ($rowHref ? 1 : 0)
                                                 + (isset($row['is_active']) ? 1 : 0)
-                                                + (isset($row['is_highest']) ? 1 : 0);
+                                                + (isset($row['is_highest']) ? 1 : 0)
+                                                + (isset($row['is_show_on_strip']) ? 1 : 0);
                                         @endphp
                                         <div class="table-actions {{ $actionsAlign }} {{ $actionCount >= 3 ? 'table-actions--multi' : '' }}">
                                             @if ($rowHref)
@@ -84,21 +85,37 @@
                                                 <x-admin.view-link :href="$rowHref" :label="$isEditAction ? __('table.edit') : __('table.view')" />
                                             @endif
 
+                                            @php $isProductRow = isset($row['is_highest']); @endphp
                                             @if (isset($row['is_active']))
-                                                <form method="POST" action="{{ $url }}/status/{{ $row['ID'] }}" class="table-actions-form">
+                                                <form method="POST" action="{{ $url }}/status/{{ $row['ID'] }}" class="table-actions-form {{ $isProductRow ? 'js-product-toggle' : '' }}" @if($isProductRow) data-toggle-error="{{ __('admin.save_failed') }}" @endif>
                                                     @csrf
-                                                    <button type="submit" class="btn btn-sm admin-status-pill {{ $row['is_active'] == 1 ? 'is-on' : '' }}">
-                                                        {{ $row['is_active'] == 1 ? __('table.status_active') : __('table.status_inactive') }}
+                                                    <button type="submit" class="btn btn-sm admin-status-pill {{ $row['is_active'] == 1 ? 'is-on' : '' }}"
+                                                        @if($isProductRow) data-on-label="{{ __('table.status_active') }}" data-off-label="{{ __('table.status_inactive') }}" @endif>
+                                                        <span class="js-toggle-label">{{ $row['is_active'] == 1 ? __('table.status_active') : __('table.status_inactive') }}</span>
                                                     </button>
                                                 </form>
                                             @endif
 
                                             @if (isset($row['is_highest']))
-                                                <form method="POST" action="{{ route('admin.products.toggleHighestStatus', $row['ID']) }}" class="table-actions-form">
+                                                <form method="POST" action="{{ route('admin.products.toggleHighestStatus', $row['ID']) }}" class="js-product-toggle js-no-confirm" data-toggle-error="{{ __('admin.save_failed') }}">
                                                     @csrf
-                                                    <button type="submit" class="btn btn-sm admin-status-pill admin-status-featured {{ $row['is_highest'] == 1 ? 'is-on' : '' }}">
+                                                    <button type="submit" class="btn btn-sm admin-status-pill admin-status-featured {{ $row['is_highest'] == 1 ? 'is-on' : '' }}"
+                                                        data-on-label="{{ __('table.status_highest') }}" data-off-label="{{ __('table.status_normal') }}"
+                                                        data-on-icon="bi-star-fill" data-off-icon="bi-star">
                                                         <i class="bi {{ $row['is_highest'] == 1 ? 'bi-star-fill' : 'bi-star' }}" aria-hidden="true"></i>
-                                                        {{ $row['is_highest'] == 1 ? __('table.status_highest') : __('table.status_normal') }}
+                                                        <span class="js-toggle-label">{{ $row['is_highest'] == 1 ? __('table.status_highest') : __('table.status_normal') }}</span>
+                                                    </button>
+                                                </form>
+                                            @endif
+
+                                            @if (isset($row['is_show_on_strip']))
+                                                <form method="POST" action="{{ route('admin.products.toggleStripStatus', $row['ID']) }}" class="js-product-toggle js-no-confirm" data-toggle-error="{{ __('admin.save_failed') }}">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm admin-status-pill admin-status-featured {{ $row['is_show_on_strip'] == 1 ? 'is-on' : '' }}"
+                                                        data-on-label="{{ __('table.status_on_strip') }}" data-off-label="{{ __('table.status_strip') }}"
+                                                        data-on-icon="bi-collection-fill" data-off-icon="bi-collection">
+                                                        <i class="bi {{ $row['is_show_on_strip'] == 1 ? 'bi-collection-fill' : 'bi-collection' }}" aria-hidden="true"></i>
+                                                        <span class="js-toggle-label">{{ $row['is_show_on_strip'] == 1 ? __('table.status_on_strip') : __('table.status_strip') }}</span>
                                                     </button>
                                                 </form>
                                             @endif

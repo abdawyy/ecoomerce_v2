@@ -427,10 +427,11 @@ class ProductController extends Controller
         $headers = ['ID', 'SKU', 'Name', 'Qty', 'Created At', 'Price', 'Sale', 'Brand', 'Season', 'Description', 'Color', 'Category Name', 'Action'];
 
         // Prepare the rows by mapping through the types collection
-        $rows = $data->map(function ($data) {
+        $hasStripFlag = Schema::hasColumn('products', 'show_on_strip');
+        $rows = $data->map(function ($data) use ($hasStripFlag) {
             $image = $data->productImages->first();
 
-            return [
+            $row = [
                 'ID' => $data->id,
                 'SKU' => $data->sku,
                 'Name' => $data->name,
@@ -447,9 +448,14 @@ class ProductController extends Controller
                 'Created At' => $data->created_at?->format('m/d/Y') ?? '',
                 'href' => route('products.edit', $data->id),
                 'is_active' => $data->is_active,
-                'is_highest' => $data->is_highest
-
+                'is_highest' => $data->is_highest,
             ];
+
+            if ($hasStripFlag) {
+                $row['is_show_on_strip'] = (int) $data->show_on_strip;
+            }
+
+            return $row;
         });
 
         $url = $this->url;
@@ -809,19 +815,52 @@ class ProductController extends Controller
         }
 
     }
-    public function toggleUserStatus($id)
+    public function toggleUserStatus(Request $request, $id)
     {
         $product = products::findOrFail($id);
 
         self::toggleStatus($product);
-        return back()->with('success', __('admin.status_toggled'));
+
+        return $this->toggleResponse($request, (bool) $product->is_active);
     }
 
-    public function toggleHighestStatus($id)
+    public function toggleHighestStatus(Request $request, $id)
     {
         $product = products::findOrFail($id);
 
-        self::toggleStatus($product, "is_highest");
+        self::toggleStatus($product, 'is_highest');
+
+        return $this->toggleResponse($request, (bool) $product->is_highest);
+    }
+
+    public function toggleStripStatus(Request $request, $id)
+    {
+        $product = products::findOrFail($id);
+
+        if (! Schema::hasColumn('products', 'show_on_strip')) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['ok' => false], 422);
+            }
+
+            return back()->with('error', __('admin.save_failed'));
+        }
+
+        $on = ! (bool) $product->show_on_strip;
+        $product->show_on_strip = $on;
+        if (Schema::hasColumn('products', 'strip_flagged_at')) {
+            $product->strip_flagged_at = $on ? now() : null;
+        }
+        $product->save();
+
+        return $this->toggleResponse($request, $on);
+    }
+
+    protected function toggleResponse(Request $request, bool $on)
+    {
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['ok' => true, 'on' => $on]);
+        }
+
         return back()->with('success', __('admin.status_toggled'));
     }
 

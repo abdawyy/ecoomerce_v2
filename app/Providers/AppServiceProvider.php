@@ -76,11 +76,20 @@ class AppServiceProvider extends ServiceProvider
         View::composer('index', function ($view) use ($shareNavData) {
             $shareNavData($view);
 
-            $products = products::with(['productImages', 'category', 'type', 'season'])
-                ->sellable()
-                ->orderByDesc('is_highest')
-                ->orderByDesc('name')
-                ->get();
+            $products = collect();
+
+            if (Schema::hasColumn('products', 'show_on_strip')) {
+                $query = products::with(['productImages', 'category', 'type', 'season'])
+                    ->sellable()
+                    ->where('show_on_strip', 1)
+                    ->orderByDesc('is_highest');
+
+                if (Schema::hasColumn('products', 'strip_flagged_at')) {
+                    $query->orderBy('strip_flagged_at');
+                }
+
+                $products = $query->get();
+            }
 
             $view->with('products', $products);
         });

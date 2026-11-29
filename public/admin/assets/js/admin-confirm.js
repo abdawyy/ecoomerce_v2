@@ -166,6 +166,9 @@
         if (!(form instanceof HTMLFormElement)) {
             return true;
         }
+        if (form.classList.contains('js-no-confirm')) {
+            return true;
+        }
         if (form.dataset.adminConfirm === 'skip') {
             return true;
         }
@@ -177,6 +180,50 @@
             return true;
         }
         return false;
+    }
+
+    function paintProductToggle(button, on) {
+        button.classList.toggle('is-on', !!on);
+        const icon = button.querySelector('i');
+        if (icon && button.dataset.onIcon && button.dataset.offIcon) {
+            icon.className = 'bi ' + (on ? button.dataset.onIcon : button.dataset.offIcon);
+        }
+        const label = button.querySelector('.js-toggle-label');
+        if (label && button.dataset.onLabel && button.dataset.offLabel) {
+            label.textContent = on ? button.dataset.onLabel : button.dataset.offLabel;
+        }
+    }
+
+    function sendProductToggle(form) {
+        const button = form.querySelector('button[type="submit"], button:not([type])');
+        if (!button || button.disabled) {
+            return;
+        }
+        const token = document.querySelector('meta[name="csrf-token"]');
+        button.disabled = true;
+        fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': token ? token.getAttribute('content') : '',
+            },
+        }).then(function (response) {
+            return response.json().then(function (data) {
+                if (!response.ok || !data || data.ok !== true) {
+                    throw new Error('toggle failed');
+                }
+                paintProductToggle(button, !!data.on);
+            });
+        }).catch(function () {
+            if (typeof toastr !== 'undefined') {
+                toastr.error(form.dataset.toggleError || 'Could not be saved.');
+            }
+        }).finally(function () {
+            button.disabled = false;
+        });
     }
 
     function promptForForm(form) {
@@ -244,11 +291,22 @@
 
     document.addEventListener('submit', function (event) {
         const form = event.target;
+        if (form instanceof HTMLFormElement && form.classList.contains('js-no-confirm')) {
+            event.preventDefault();
+            event.stopPropagation();
+            sendProductToggle(form);
+            return;
+        }
         if (shouldSkip(form)) {
             return;
         }
         if (form.dataset.adminConfirmOk === '1') {
             delete form.dataset.adminConfirmOk;
+            if (form.classList.contains('js-product-toggle')) {
+                event.preventDefault();
+                event.stopPropagation();
+                sendProductToggle(form);
+            }
             return;
         }
         event.preventDefault();
@@ -262,6 +320,11 @@
             if (!ok) {
                 restoreOrderStatusSelect(form);
                 confirmForm = null;
+                return;
+            }
+            if (form.classList.contains('js-product-toggle')) {
+                confirmForm = null;
+                sendProductToggle(form);
                 return;
             }
             lockFormButtons(form);

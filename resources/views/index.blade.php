@@ -207,6 +207,7 @@
     </div>
 </section>
 
+@if ($products->isNotEmpty())
 <section id="newCollection" class="py-5">
     <div class="container">
         <div class="home-collection-head d-flex justify-content-between align-items-end mb-4 mb-md-5">
@@ -237,6 +238,7 @@
     </div>
     <p class="carousel-swipe-hint d-md-none"><i class="bi bi-arrow-left-right me-1"></i> Swipe to browse</p>
 </section>
+@endif
 
 @php $homeCards = $branding->homeCategoryTiles(); @endphp
 @if (count($homeCards) > 0)
