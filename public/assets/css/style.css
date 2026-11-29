@@ -475,7 +475,7 @@ body {
 @media (max-width:992px) {
     #home .hero {
         aspect-ratio: auto;
-        min-height: 96vh;
+        min-height: 91vh;
         border-radius: 0;
     }
 }
