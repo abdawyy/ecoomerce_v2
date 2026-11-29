@@ -212,7 +212,7 @@
         }
     }
 
-    @media (hover: hover) and (min-width: 768px) {
+    @media (any-hover: hover) and (min-width: 768px) {
         .home-card-grid .home-card-cta {
             opacity: 0;
             transform: translateY(6px);
