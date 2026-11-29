@@ -272,7 +272,6 @@
         align-items: center;
         justify-content: center;
         direction: ltr;
-        touch-action: none;
         overscroll-behavior: none;
     }
 
@@ -283,6 +282,7 @@
         object-fit: contain;
         user-select: none;
         -webkit-user-drag: none;
+        touch-action: pinch-zoom;
     }
 
     .pdp-lightbox-nav,
@@ -667,21 +667,47 @@
 
         let startX = null;
         let pointerId = null;
+        const pointers = new Set();
+
+        function cancelSwipe() {
+            startX = null;
+            pointerId = null;
+        }
+
+        overlay.addEventListener('touchstart', function (event) {
+            if (event.touches.length > 1) {
+                cancelSwipe();
+            }
+        }, { passive: true });
+
         overlay.addEventListener('pointerdown', function (event) {
             if (event.target.closest('.pdp-lightbox-nav, .pdp-lightbox-close')) return;
+            pointers.add(event.pointerId);
+            if (pointers.size > 1) {
+                cancelSwipe();
+                return;
+            }
             startX = event.clientX;
             pointerId = event.pointerId;
         });
         overlay.addEventListener('pointerup', function (event) {
+            pointers.delete(event.pointerId);
+            if (pointers.size > 0) {
+                cancelSwipe();
+                return;
+            }
             if (startX === null || event.pointerId !== pointerId) return;
             const delta = event.clientX - startX;
-            startX = null;
+            cancelSwipe();
             if (Math.abs(delta) < 40) return;
             overlay.dataset.swiped = '1';
             show(delta < 0 ? index + 1 : index - 1);
             window.setTimeout(function () { overlay.dataset.swiped = '0'; }, 0);
         });
-        overlay.addEventListener('pointercancel', function () { startX = null; });
+        overlay.addEventListener('pointercancel', function (event) {
+            pointers.delete(event.pointerId);
+            cancelSwipe();
+        });
     }
 
     function selectedStock() {

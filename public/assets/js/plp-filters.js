@@ -189,7 +189,8 @@
         var action = form.getAttribute('action') || window.location.pathname;
         var next = new URL(action, window.location.origin);
         var params = new URLSearchParams();
-        new FormData(form).forEach(function (value, key) {
+        var submitter = event.submitter && form.contains(event.submitter) ? event.submitter : undefined;
+        new FormData(form, submitter).forEach(function (value, key) {
             if (String(value).trim() === '') {
                 return;
             }

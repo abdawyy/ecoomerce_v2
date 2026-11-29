@@ -48,8 +48,20 @@
     color: var(--brand-border, #e4d5c3);
 }
 
+.plp-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+}
+
 .plp-sort-form {
-    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 1;
+    min-width: 0;
+    margin: 0;
     white-space: nowrap;
 }
 
@@ -60,19 +72,63 @@
     margin: 0;
 }
 
-.plp-sort-select {
-    border: 1px solid var(--brand-border, #e4d5c3);
-    background: transparent;
-    color: var(--brand-navy, #193049);
-    border-radius: 999px;
-    padding: 7px 32px 7px 14px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    max-width: 100%;
+.plp-sort-form .dropdown {
+    min-width: 0;
 }
 
-[dir="rtl"] .plp-sort-select {
-    padding: 7px 14px 7px 32px;
+.plp-sort-toggle {
+    display: inline-flex;
+    align-items: center;
+    max-width: min(16rem, 68vw);
+    border: 1px solid var(--brand-border, #e4d5c3);
+    background: var(--brand-surface, #fffbf6);
+    color: var(--brand-navy, #193049);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.plp-sort-toggle.dropdown-toggle::after {
+    margin-inline-start: 0.55rem;
+    vertical-align: 0.12em;
+}
+
+.plp-sort-current {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.plp-sort-menu {
+    min-width: 13.5rem;
+    padding: 6px;
+    background: #fcf4e9;
+    border: 1px solid #e4d5c3;
+    border-radius: 14px;
+    box-shadow: 0 12px 40px rgba(25, 48, 73, 0.08);
+}
+
+.plp-sort-option {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #193049;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-align: start;
+}
+
+.plp-sort-option:hover,
+.plp-sort-option:focus-visible,
+.plp-sort-option.is-selected {
+    background: #193049;
+    color: #fcf4e9;
 }
 
 .plp-filter-bar {
@@ -465,6 +521,15 @@
         flex-wrap: wrap;
         white-space: normal;
         max-width: 100%;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .plp-toolbar-side {
+        flex-wrap: wrap;
+        white-space: normal;
+        max-width: 100%;
+        row-gap: 0.55rem;
     }
 
     .plp-sort-form {

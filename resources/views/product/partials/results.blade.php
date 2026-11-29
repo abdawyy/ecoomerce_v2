@@ -83,6 +83,12 @@
         ]);
     }
     $filterSide = app()->getLocale() === 'ar' ? 'offcanvas-start' : 'offcanvas-end';
+    $sortValue = in_array(($sort ?? 'newest'), ['newest', 'price_asc', 'price_desc'], true) ? ($sort ?? 'newest') : 'newest';
+    $sortOptions = [
+        'newest' => __('web.sort_newest'),
+        'price_asc' => __('web.sort_price_asc'),
+        'price_desc' => __('web.sort_price_desc'),
+    ];
 @endphp
 <div id="plp-ajax-root" data-page-title="{{ $pageTitle }}">
     <h1 class="plp-title">{{ $listTitle }}</h1>
@@ -100,7 +106,8 @@
         <div class="plp-toolbar-side">
             <p class="plp-count">{{ __('web.products_count', ['count' => $data->total()]) }}</p>
             <span class="plp-toolbar-sep d-none d-md-inline" aria-hidden="true">|</span>
-            <form method="GET" action="{{ route('product.List', ($id && ! request()->has('category_id')) ? ['id' => $id] : []) }}" class="plp-sort-form d-none d-md-flex align-items-center gap-2">
+            <div class="plp-toolbar-actions">
+            <form method="GET" action="{{ route('product.List', ($id && ! request()->has('category_id')) ? ['id' => $id] : []) }}" class="plp-sort-form">
                 @foreach (request()->except('sort', 'page') as $key => $value)
                     @foreach ((array) $value as $item)
                         @if (is_scalar($item) && $item !== '')
@@ -108,17 +115,25 @@
                         @endif
                     @endforeach
                 @endforeach
-                <label for="sort" class="plp-sort-label mb-0">{{ __('web.sort_by') }}</label>
-                <select name="sort" id="sort" class="plp-sort-select" onchange="this.form.requestSubmit()">
-                    <option value="newest" @selected(($sort ?? 'newest') === 'newest')>{{ __('web.sort_newest') }}</option>
-                    <option value="price_asc" @selected(($sort ?? '') === 'price_asc')>{{ __('web.sort_price_asc') }}</option>
-                    <option value="price_desc" @selected(($sort ?? '') === 'price_desc')>{{ __('web.sort_price_desc') }}</option>
-                </select>
+                <label id="plp-sort-label" class="plp-sort-label mb-0">{{ __('web.sort_by') }}</label>
+                <div class="dropdown">
+                    <button type="button" class="plp-sort-toggle dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-labelledby="plp-sort-label">
+                        <span class="plp-sort-current">{{ $sortOptions[$sortValue] }}</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end plp-sort-menu" aria-labelledby="plp-sort-label">
+                        @foreach ($sortOptions as $value => $label)
+                            <li>
+                                <button type="submit" name="sort" value="{{ $value }}" class="plp-sort-option {{ $sortValue === $value ? 'is-selected' : '' }}" @if ($sortValue === $value) aria-current="true" @endif>{{ $label }}</button>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
             </form>
 
             <button class="btn btn-dark btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFilterPanel">
                 <i class="fas fa-sliders-h me-2"></i>{{ __('web.filter') }}
             </button>
+            </div>
         </div>
     </div>
 
