@@ -320,15 +320,16 @@
 }
 
 [data-bs-theme="dark"] .hero-content .btn-light {
-    background-color: #FCF4E9 !important;
-    border-color: #FCF4E9 !important;
-    color: #193049 !important;
+    background-color: transparent !important;
+    border-color: #F7EFE6 !important;
+    color: #F7EFE6 !important;
 }
 
-[data-bs-theme="dark"] .hero-content .btn-light:hover {
-    background-color: #C9898C !important;
-    border-color: #C9898C !important;
-    color: #FCF4E9 !important;
+[data-bs-theme="dark"] .hero-content .btn-light:hover,
+[data-bs-theme="dark"] .hero-content .btn-light:focus-visible {
+    background-color: #F7EFE6 !important;
+    border-color: #F7EFE6 !important;
+    color: #152238 !important;
 }
 
 [data-bs-theme="dark"] .section-title h2,

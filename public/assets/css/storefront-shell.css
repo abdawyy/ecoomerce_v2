@@ -984,8 +984,16 @@ form.product-fav-form:has(.product-page-fav) {
 .hero-cta {
     border-radius: 4px;
     min-width: 180px;
-    padding: 0.8rem 1.4rem;
-    font-weight: 700;
+    padding: 0.85rem 1.75rem;
+    border-width: 1px;
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    line-height: 1;
+    text-transform: uppercase;
+    box-shadow: none;
+    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
 }
 
 .hero-content,
@@ -1003,15 +1011,16 @@ form.product-fav-form:has(.product-page-fav) {
 }
 
 .hero-content .btn-light {
-    background-color: var(--brand-cream) !important;
-    border-color: var(--brand-cream) !important;
-    color: var(--brand-navy) !important;
+    background-color: transparent !important;
+    border-color: #F7EFE6 !important;
+    color: #F7EFE6 !important;
 }
 
-.hero-content .btn-light:hover {
-    background-color: var(--brand-burgundy) !important;
-    border-color: var(--brand-burgundy) !important;
-    color: #fff !important;
+.hero-content .btn-light:hover,
+.hero-content .btn-light:focus-visible {
+    background-color: #F7EFE6 !important;
+    border-color: #F7EFE6 !important;
+    color: #152238 !important;
 }
 
 .carousel-swipe-hint {
