@@ -22,32 +22,69 @@
         font-weight: 700;
     }
 
-    .img-main-container {
+    .pdp-gallery {
+        display: flex;
+        flex-direction: row;
+        align-items: flex-start;
+        gap: 12px;
+        direction: ltr;
+    }
+    .pdp-gallery .img-main-container {
+        flex: 1;
+        min-width: 0;
+        margin-bottom: 0;
+        display: flex;
+        justify-content: center;
+    }
+    #oneProduct .img-main-container {
         border-radius: 14px;
         overflow: hidden;
-        background: var(--brand-soft);
+        background: transparent;
         scroll-margin-top: calc(var(--header-height, 136px) + 12px);
     }
-    .img-oneProduct { width: 100%; object-fit: cover; aspect-ratio: 4 / 5; }
-    .img-main-container img { transition: transform 0.3s ease; }
-    .img-main-container:hover img { transform: scale(1.02); }
+    #oneProduct .img-oneProduct {
+        display: block;
+        width: auto;
+        max-width: 100%;
+        height: auto;
+        max-height: 82vh;
+        aspect-ratio: auto;
+        object-fit: contain;
+        object-position: center;
+        background: transparent;
+        margin-inline: auto;
+        opacity: 1;
+        transition: opacity 0.25s ease;
+    }
+    #oneProduct .img-oneProduct.is-fading { opacity: 0; }
 
-    .thumb-scroll-container {
+    #oneProduct .thumb-scroll-container {
         display: flex;
-        gap: 10px;
-        padding: 15px 0;
-        overflow-x: auto;
+        flex-direction: column;
+        flex: 0 0 80px;
+        width: 80px;
+        max-height: 82vh;
+        gap: 8px;
+        padding: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
     }
-    .img-oneProduct-sub {
-        width: 76px;
-        height: 76px;
+    #oneProduct .img-oneProduct-sub {
+        width: 100%;
+        height: auto;
+        aspect-ratio: auto;
+        flex: 0 0 auto;
+        min-height: 0;
+        max-height: none;
+        object-fit: contain;
+        object-position: center;
+        background: var(--brand-soft);
         border-radius: 10px;
-        object-fit: cover;
         border: 2px solid transparent;
-        transition: 0.3s;
-        box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+        cursor: pointer;
+        transition: border-color 0.2s ease, opacity 0.2s ease;
     }
-    .img-selected { border-color: var(--brand-black); }
+    #oneProduct .img-selected { border-color: var(--brand-black); opacity: 1; }
 
     .stock-badge {
         border: 1px solid #28a745;
@@ -273,10 +310,10 @@
         overflow: visible;
     }
 
-    @media (max-width: 992px) {
-        .thumb-scroll-container {
-            flex-wrap: wrap;
-            overflow-x: visible;
+    @media (max-width: 575.98px) {
+        #oneProduct .thumb-scroll-container {
+            flex: 0 0 64px;
+            width: 64px;
         }
     }
 
@@ -302,19 +339,20 @@
         <div class="row g-5">
             <div class="col-12 col-lg-6">
                 <div class="content-card p-3 p-md-4">
-                    <div class="img-main-container mb-2">
-                        <img id="mainImage" class="img-oneProduct pointer"
-                             src="{{ $product->productImages->first() ? asset('storage/' . $product->productImages->first()->images) : $branding->placeholderProductUrl() }}"
-                             onclick="openImage(this)">
-                    </div>
-                    
-                    <div class="thumb-scroll-container">
-                        @foreach ($product->productImages as $productImage)
-                            <img class="img-oneProduct-sub {{ $loop->first ? 'img-selected' : '' }}"
-                                 src="{{ asset('storage/' . $productImage->images) }}"
-                                 loading="lazy" decoding="async"
-                                 onclick="changeMainImage(this)">
-                        @endforeach
+                    <div class="pdp-gallery">
+                        <div class="thumb-scroll-container">
+                            @foreach ($product->productImages as $productImage)
+                                <img class="img-oneProduct-sub {{ $loop->first ? 'img-selected' : '' }}"
+                                     src="{{ asset('storage/' . $productImage->images) }}"
+                                     loading="lazy" decoding="async"
+                                     onclick="changeMainImage(this)">
+                            @endforeach
+                        </div>
+                        <div class="img-main-container">
+                            <img id="mainImage" class="img-oneProduct pointer"
+                                 src="{{ $product->productImages->first() ? asset('storage/' . $product->productImages->first()->images) : $branding->placeholderProductUrl() }}"
+                                 onclick="openImage(this)">
+                        </div>
                     </div>
                 </div>
             </div>
@@ -534,9 +572,19 @@
 
     /* Image Gallery Logic */
     function changeMainImage(img) {
-        document.getElementById('mainImage').src = img.src;
-        $('.img-oneProduct-sub').removeClass('img-selected');
-        $(img).addClass('img-selected');
+        var main = document.getElementById('mainImage');
+        if (!main || main.src === img.src) {
+            document.querySelectorAll('.img-oneProduct-sub').forEach(function (el) { el.classList.remove('img-selected'); });
+            img.classList.add('img-selected');
+            return;
+        }
+        main.classList.add('is-fading');
+        window.setTimeout(function () {
+            main.src = img.src;
+            main.classList.remove('is-fading');
+        }, 160);
+        document.querySelectorAll('.img-oneProduct-sub').forEach(function (el) { el.classList.remove('img-selected'); });
+        img.classList.add('img-selected');
     }
 
     function openImage(img) {
