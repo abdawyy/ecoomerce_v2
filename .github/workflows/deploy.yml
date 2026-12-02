@@ -1,7 +1,10 @@
 # Hostinger Git pulls the code. This job upserts Bosta keys into the server
 # .env, sets APP_URL away from localhost, and runs the Bosta migration.
 #
-# Required Actions secrets:
+# Preferred Actions secrets (if BOSTA_API_KEY is flagged leaked):
+# - BOSTA_LIVE_KEY
+# - BOSTA_LIVE_TOKEN
+# Fallback:
 # - BOSTA_API_KEY
 # - BOSTA_WEBHOOK_TOKEN
 # Optional, to inject onto the server:
@@ -28,45 +31,53 @@ jobs:
       - name: Check secrets
         id: secrets
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           REMOTE_APP_PATH: ${{ secrets.REMOTE_APP_PATH }}
-          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY }}
-          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN }}
+          BOSTA_API_KEY: ${{ secrets.BOSTA_LIVE_KEY }}
+          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_LIVE_TOKEN }}
+          BOSTA_API_KEY_FALLBACK: ${{ secrets.BOSTA_API_KEY }}
+          BOSTA_WEBHOOK_TOKEN_FALLBACK: ${{ secrets.BOSTA_WEBHOOK_TOKEN }}
         run: |
+          if [ -z "$BOSTA_API_KEY" ]; then BOSTA_API_KEY="$BOSTA_API_KEY_FALLBACK"; fi
+          if [ -z "$BOSTA_WEBHOOK_TOKEN" ]; then BOSTA_WEBHOOK_TOKEN="$BOSTA_WEBHOOK_TOKEN_FALLBACK"; fi
           echo "BOSTA_API_KEY_LEN=${#BOSTA_API_KEY}"
           echo "BOSTA_WEBHOOK_TOKEN_LEN=${#BOSTA_WEBHOOK_TOKEN}"
           echo "SSH_HOST_LEN=${#SSH_HOST}"
           echo "SSH_USER_LEN=${#SSH_USER}"
-          echo "SSH_KEY_LEN=${#SSH_PRIVATE_KEY}"
           echo "REMOTE_APP_PATH_LEN=${#REMOTE_APP_PATH}"
           if [ -z "$BOSTA_API_KEY" ] || [ -z "$BOSTA_WEBHOOK_TOKEN" ]; then
-            echo "Add BOSTA_API_KEY and BOSTA_WEBHOOK_TOKEN as repository Actions secrets on abdawyy/ecoomerce_v2 (Settings > Secrets and variables > Actions). Environment secrets are not used."
-            exit 1
+            echo "Bosta secrets are empty. Add BOSTA_LIVE_KEY and BOSTA_LIVE_TOKEN (recommended) or BOSTA_API_KEY and BOSTA_WEBHOOK_TOKEN."
+            echo "inject=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          if [ -n "$SSH_PRIVATE_KEY" ] && [ -n "$SSH_HOST" ] && [ -n "$SSH_USER" ] && [ -n "$REMOTE_APP_PATH" ]; then
+          if [ -n "$SSH_HOST" ] && [ -n "$SSH_USER" ] && [ -n "$REMOTE_APP_PATH" ]; then
             echo "inject=true" >> "$GITHUB_OUTPUT"
           else
             echo "inject=false" >> "$GITHUB_OUTPUT"
-            echo "SSH secrets are not set. Skipping Hostinger .env update."
+            echo "SSH_HOST, SSH_USER, or REMOTE_APP_PATH is missing. Skipping server .env update."
           fi
 
       - name: Upsert Bosta keys and migrate
         if: steps.secrets.outputs.inject == 'true'
         uses: appleboy/ssh-action@v1.2.0
         env:
-          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY }}
-          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN }}
+          BOSTA_API_KEY: ${{ secrets.BOSTA_LIVE_KEY }}
+          BOSTA_API_KEY_FALLBACK: ${{ secrets.BOSTA_API_KEY }}
+          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_LIVE_TOKEN }}
+          BOSTA_WEBHOOK_TOKEN_FALLBACK: ${{ secrets.BOSTA_WEBHOOK_TOKEN }}
           REMOTE_APP_PATH: ${{ secrets.REMOTE_APP_PATH }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT }}
-          envs: BOSTA_API_KEY,BOSTA_WEBHOOK_TOKEN,REMOTE_APP_PATH
+          port: 22
+          envs: BOSTA_API_KEY,BOSTA_API_KEY_FALLBACK,BOSTA_WEBHOOK_TOKEN,BOSTA_WEBHOOK_TOKEN_FALLBACK,REMOTE_APP_PATH
           script: |
             set -euo pipefail
+            if [ -z "${BOSTA_API_KEY:-}" ]; then BOSTA_API_KEY="${BOSTA_API_KEY_FALLBACK:-}"; fi
+            if [ -z "${BOSTA_WEBHOOK_TOKEN:-}" ]; then BOSTA_WEBHOOK_TOKEN="${BOSTA_WEBHOOK_TOKEN_FALLBACK:-}"; fi
+            export BOSTA_API_KEY BOSTA_WEBHOOK_TOKEN
             APP_PATH="$REMOTE_APP_PATH"
             case "$APP_PATH" in
               "~/"*) APP_PATH="$HOME/${APP_PATH:2}" ;;
