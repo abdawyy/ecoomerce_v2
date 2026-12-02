@@ -32,8 +32,8 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           REMOTE_APP_PATH: ${{ secrets.REMOTE_APP_PATH }}
-          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY != '' && secrets.BOSTA_API_KEY || vars.BOSTA_API_KEY }}
-          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN != '' && secrets.BOSTA_WEBHOOK_TOKEN || vars.BOSTA_WEBHOOK_TOKEN }}
+          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY }}
+          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN }}
         run: |
           echo "BOSTA_API_KEY_LEN=${#BOSTA_API_KEY}"
           echo "BOSTA_WEBHOOK_TOKEN_LEN=${#BOSTA_WEBHOOK_TOKEN}"
@@ -56,14 +56,14 @@ jobs:
         if: steps.secrets.outputs.inject == 'true'
         uses: appleboy/ssh-action@v1.2.0
         env:
-          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY != '' && secrets.BOSTA_API_KEY || vars.BOSTA_API_KEY }}
-          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN != '' && secrets.BOSTA_WEBHOOK_TOKEN || vars.BOSTA_WEBHOOK_TOKEN }}
+          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY }}
+          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN }}
           REMOTE_APP_PATH: ${{ secrets.REMOTE_APP_PATH }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT != '' && secrets.SSH_PORT || 22 }}
+          port: ${{ secrets.SSH_PORT }}
           envs: BOSTA_API_KEY,BOSTA_WEBHOOK_TOKEN,REMOTE_APP_PATH
           script: |
             set -euo pipefail
