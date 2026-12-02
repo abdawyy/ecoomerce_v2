@@ -25,6 +25,7 @@ use App\Http\Controllers\AdminCatalogFilterController;
 use App\Http\Controllers\HomeCardController;
 use App\Http\Controllers\AdminNotificationController;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\BostaWebhookController;
 use App\Http\Controllers\StorageFileController;
 
 /*
@@ -37,6 +38,8 @@ use App\Http\Controllers\StorageFileController;
 | be assigned to the "web" middleware group. Make something great!
 |
 */
+Route::post('/webhooks/bosta', BostaWebhookController::class)->name('webhooks.bosta');
+
 Route::get('/storage/{path}', [StorageFileController::class, 'show'])
     ->where('path', '.*')
     ->name('storage.fallback');

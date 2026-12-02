@@ -28,5 +28,8 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="BOSTA_API_KEY" value="" force="true"/>
+        <env name="BOSTA_WEBHOOK_TOKEN" value="" force="true"/>
+        <env name="BOSTA_BASE_URL" value="https://app.bosta.co/api/v2" force="true"/>
     </php>
 </phpunit>

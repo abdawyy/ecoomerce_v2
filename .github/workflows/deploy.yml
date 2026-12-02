@@ -1,0 +1,126 @@
+# Hostinger Git pulls the code. This job upserts Bosta keys into the server
+# .env, sets APP_URL away from localhost, and runs the Bosta migration.
+#
+# Required Actions secrets:
+# - BOSTA_API_KEY
+# - BOSTA_WEBHOOK_TOKEN
+# Optional, to inject onto the server:
+# - SSH_HOST
+# - SSH_USER
+# - SSH_PRIVATE_KEY
+# - SSH_PORT (default 22)
+# - REMOTE_APP_PATH
+
+name: Deploy Bosta secrets
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - truelabelegypt-main
+  workflow_dispatch:
+
+jobs:
+  inject-env:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check secrets
+        id: secrets
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          REMOTE_APP_PATH: ${{ secrets.REMOTE_APP_PATH }}
+          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY }}
+          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN }}
+        run: |
+          if [ -z "$BOSTA_API_KEY" ] || [ -z "$BOSTA_WEBHOOK_TOKEN" ]; then
+            echo "BOSTA_API_KEY and BOSTA_WEBHOOK_TOKEN are required"
+            exit 1
+          fi
+          if [ -n "$SSH_PRIVATE_KEY" ] && [ -n "$SSH_HOST" ] && [ -n "$SSH_USER" ] && [ -n "$REMOTE_APP_PATH" ]; then
+            echo "inject=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "inject=false" >> "$GITHUB_OUTPUT"
+            echo "SSH secrets are not set. Skipping Hostinger .env update."
+          fi
+
+      - name: Upsert Bosta keys and migrate
+        if: steps.secrets.outputs.inject == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY }}
+          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN }}
+          REMOTE_APP_PATH: ${{ secrets.REMOTE_APP_PATH }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT != '' && secrets.SSH_PORT || 22 }}
+          envs: BOSTA_API_KEY,BOSTA_WEBHOOK_TOKEN,REMOTE_APP_PATH
+          script: |
+            set -euo pipefail
+            APP_PATH="$REMOTE_APP_PATH"
+            case "$APP_PATH" in
+              "~/"*) APP_PATH="$HOME/${APP_PATH:2}" ;;
+              "~") APP_PATH="$HOME" ;;
+            esac
+            cd "$APP_PATH"
+            if [ -d .git ]; then
+              git pull --ff-only || true
+            fi
+            php <<'PHP'
+            <?php
+            $path = getcwd().'/.env';
+            if (! is_file($path)) {
+                fwrite(STDERR, ".env was not found\n");
+                exit(1);
+            }
+            $updates = [
+                'BOSTA_API_KEY' => getenv('BOSTA_API_KEY') ?: '',
+                'BOSTA_WEBHOOK_TOKEN' => getenv('BOSTA_WEBHOOK_TOKEN') ?: '',
+                'BOSTA_BASE_URL' => 'https://app.bosta.co/api/v2',
+            ];
+            foreach (['BOSTA_API_KEY', 'BOSTA_WEBHOOK_TOKEN'] as $required) {
+                if ($updates[$required] === '') {
+                    fwrite(STDERR, $required." is empty\n");
+                    exit(1);
+                }
+            }
+            $quote = function (string $value): string {
+                return '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $value).'"';
+            };
+            $lines = file($path, FILE_IGNORE_NEW_LINES);
+            $appUrl = '';
+            foreach ($lines as $line) {
+                if (preg_match('/^\s*APP_URL=(.*)$/', $line, $m)) {
+                    $appUrl = trim($m[1], " \t\"'");
+                }
+            }
+            if ($appUrl === '' || stripos($appUrl, 'localhost') !== false || stripos($appUrl, '127.0.0.1') !== false) {
+                $updates['APP_URL'] = 'https://app.egytechsolutions.com';
+            }
+            $seen = [];
+            foreach ($lines as $i => $line) {
+                foreach ($updates as $key => $value) {
+                    if (preg_match('/^\s*'.preg_quote($key, '/').'=/', $line)) {
+                        $lines[$i] = $key.'='.$quote($value);
+                        $seen[$key] = true;
+                    }
+                }
+            }
+            foreach ($updates as $key => $value) {
+                if (empty($seen[$key])) {
+                    $lines[] = $key.'='.$quote($value);
+                }
+            }
+            file_put_contents($path, implode(PHP_EOL, $lines).PHP_EOL);
+            PHP
+            php artisan config:clear
+            MIGRATE=database/migrations/2026_12_02_000001_add_bosta_columns_to_orders.php
+            if [ -f "$MIGRATE" ]; then
+              php artisan migrate --path="$MIGRATE" --force
+            else
+              echo "Bosta migration is not on the server yet. Pull the code, then re-run this workflow."
+            fi

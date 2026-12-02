@@ -15,6 +15,7 @@ use App\Models\shoppingCart;
 use App\Rules\ValidPromoCode;
 use App\Services\PdfService;
 use App\Services\AnalyticsService;
+use App\Services\BostaService;
 use App\Services\MetaPixelService;
 use App\Services\ShippingService;
 use App\Support\InvoiceDownload;
@@ -403,6 +404,12 @@ class CheckoutController extends Controller
                         'phone' => $order->address?->phone_number ?? $order->user?->phone,
                     ]
                 );
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
+            try {
+                app(BostaService::class)->createForOrder($order);
             } catch (\Throwable $e) {
                 report($e);
             }

@@ -1,0 +1,478 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\OrderStatusUpdatedMail;
+use App\Models\addresses;
+use App\Models\Admin;
+use App\Models\orderItems;
+use App\Models\orders;
+use App\Models\payments;
+use App\Models\shoppingCart;
+use App\Models\User;
+use App\Services\BostaService;
+use App\Support\OrderStatus;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Tests\Concerns\CreatesStorefrontCatalog;
+use Tests\TestCase;
+
+class BostaIntegrationTest extends TestCase
+{
+    use CreatesStorefrontCatalog;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'services.bosta.key' => 'test-key',
+            'services.bosta.webhook_token' => 'test-webhook-token',
+            'services.bosta.base_url' => 'https://app.bosta.co',
+        ]);
+    }
+
+    public function test_create_sends_sku_with_size_and_cash_cod(): void
+    {
+        Http::fake([
+            'app.bosta.co/*' => Http::response([
+                'data' => ['_id' => 'del-1', 'trackingNumber' => '47680643'],
+            ], 200),
+        ]);
+
+        $order = $this->orderWithLines();
+
+        app(BostaService::class)->createForOrder($order);
+
+        $fresh = $order->fresh();
+        $this->assertSame('del-1', $fresh->bosta_delivery_id);
+        $this->assertSame('47680643', $fresh->bosta_tracking_number);
+        $this->assertNull($fresh->bosta_error);
+        $this->assertSame(OrderStatus::PENDING, $fresh->status);
+
+        Http::assertSent(function ($request) use ($order) {
+            $data = $request->data();
+
+            return $request->method() === 'POST'
+                && $request->url() === 'https://app.bosta.co/api/v2/deliveries'
+                && $request->hasHeader('Authorization', 'test-key')
+                && $data['type'] === 10
+                && $data['cod'] == 180
+                && $data['businessReference'] === (string) $order->id
+                && $data['receiver']['firstName'] === 'Nour'
+                && $data['receiver']['lastName'] === 'Gaser'
+                && $data['receiver']['phone'] === '01023973877'
+                && $data['dropOffAddress']['city'] === 'Cairo'
+                && $data['dropOffAddress']['firstLine'] === '12 Nile St'
+                && ! array_key_exists('zoneId', $data['dropOffAddress'])
+                && str_contains($data['specs']['packageDetails']['description'], 'TL-00012-M x2')
+                && str_contains($data['notes'], 'TL-00012-M x2')
+                && str_contains($data['notes'], 'P'.$order->orderItems->last()->products_id.'-L x1')
+                && $data['webhookCustomHeaders']['X-Bosta-Token'] === 'test-webhook-token';
+        });
+
+        app(BostaService::class)->createForOrder($fresh);
+        Http::assertSentCount(1);
+    }
+
+    public function test_instapay_sends_zero_cod(): void
+    {
+        Http::fake([
+            'app.bosta.co/*' => Http::response([
+                '_id' => 'del-2',
+                'trackingNumber' => '47680644',
+            ], 200),
+        ]);
+
+        $order = $this->orderWithLines('instapay');
+
+        app(BostaService::class)->createForOrder($order);
+
+        Http::assertSent(fn ($request) => $request->data()['cod'] == 0);
+        $this->assertSame('47680644', $order->fresh()->bosta_tracking_number);
+    }
+
+    public function test_bosta_outage_or_rejection_keeps_the_order_pending(): void
+    {
+        $order = $this->orderWithLines();
+
+        $this->fakeBosta(['*' => Http::response('unavailable', 500)]);
+        app(BostaService::class)->createForOrder($order);
+        $order->refresh();
+        $this->assertSame(OrderStatus::PENDING, $order->status);
+        $this->assertNull($order->bosta_tracking_number);
+        $this->assertStringContainsString('unavailable', $order->bosta_error);
+
+        $this->fakeBosta(function () {
+            throw new ConnectionException('timed out');
+        });
+        app(BostaService::class)->createForOrder($order->fresh());
+        $this->assertSame(OrderStatus::PENDING, $order->fresh()->status);
+        $this->assertStringContainsString('unavailable', $order->fresh()->bosta_error);
+
+        $this->fakeBosta(['*' => Http::response(['message' => 'city is invalid'], 422)]);
+        app(BostaService::class)->createForOrder($order->fresh());
+        $this->assertSame(OrderStatus::PENDING, $order->fresh()->status);
+        $this->assertStringContainsString('422', $order->fresh()->bosta_error);
+
+        $this->fakeBosta(['*' => Http::response('not-json', 200)]);
+        app(BostaService::class)->createForOrder($order->fresh());
+        $this->assertNull($order->fresh()->bosta_tracking_number);
+        $this->assertStringContainsString('unreadable', $order->fresh()->bosta_error);
+    }
+
+    public function test_checkout_still_confirms_when_bosta_is_down(): void
+    {
+        Http::fake(['*' => Http::response('down', 500)]);
+        Mail::fake();
+
+        $user = User::factory()->create(['is_active' => 1, 'name' => 'Nour Gaser']);
+        $product = $this->makeProduct(null, ['sku' => 'TL-00012']);
+        $size = $this->makeSize($product, ['quantity' => 5]);
+        $city = $this->makeCity(['name' => 'Cairo']);
+
+        shoppingCart::create([
+            'user_id' => $user->id,
+            'products_id' => $product->id,
+            'size_id' => $size->id,
+            'quantity' => 1,
+        ]);
+
+        $response = $this->actingAs($user)
+            ->withSession(['checkout_token' => 'tok-bosta'])
+            ->post(route('checkout.order'), [
+                'checkout_token' => 'tok-bosta',
+                'full_name' => 'Nour Gaser',
+                'address_line1' => '12 Nile St',
+                'city' => $city->id,
+                'country' => 'Egypt',
+                'phone_number' => '01023973877',
+                'payment_method' => 'cash',
+            ]);
+
+        $response->assertRedirect();
+        $order = orders::query()->firstOrFail();
+        $this->assertSame(OrderStatus::PENDING, $order->status);
+        $this->assertNull($order->bosta_tracking_number);
+        $this->assertNotNull($order->bosta_error);
+        $this->assertSame(4, (int) $size->fresh()->quantity);
+
+        $this->get($response->headers->get('Location'))
+            ->assertOk()
+            ->assertDontSee('Bosta is unavailable');
+
+        $this->actingAs($this->makeAdmin(), 'admin')
+            ->get(route('order.show', $order->id))
+            ->assertOk()
+            ->assertSee('Bosta is unavailable', false);
+    }
+
+    public function test_checkout_creates_the_bosta_delivery(): void
+    {
+        Http::fake([
+            'app.bosta.co/*' => Http::response([
+                'data' => ['_id' => 'del-checkout', 'trackingNumber' => '99001'],
+            ], 200),
+            '*' => Http::response('ok', 200),
+        ]);
+
+        $user = User::factory()->create(['is_active' => 1, 'name' => 'Nour Gaser']);
+        $product = $this->makeProduct(null, ['sku' => 'TL-00018']);
+        $size = $this->makeSize($product, ['size' => 'L']);
+        $city = $this->makeCity();
+
+        shoppingCart::create([
+            'user_id' => $user->id,
+            'products_id' => $product->id,
+            'size_id' => $size->id,
+            'quantity' => 1,
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['checkout_token' => 'tok-bosta-ok'])
+            ->post(route('checkout.order'), [
+                'checkout_token' => 'tok-bosta-ok',
+                'full_name' => 'Nour Gaser',
+                'address_line1' => '12 Nile St',
+                'city' => $city->id,
+                'country' => 'Egypt',
+                'phone_number' => '01023973877',
+                'payment_method' => 'instapay',
+            ])
+            ->assertRedirect();
+
+        $order = orders::query()->firstOrFail();
+        $this->assertSame('99001', $order->bosta_tracking_number);
+        $this->assertSame(OrderStatus::PENDING, $order->status);
+
+        Http::assertSent(function ($request) {
+            if (! str_contains($request->url(), '/api/v2/deliveries') || $request->method() !== 'POST') {
+                return false;
+            }
+
+            $data = $request->data();
+
+            return $data['cod'] == 0
+                && str_contains($data['specs']['packageDetails']['description'], 'TL-00018-L x1');
+        });
+    }
+
+    public function test_webhook_rejects_a_bad_token_and_ignores_garbage(): void
+    {
+        Mail::fake();
+        $order = $this->trackedOrder();
+
+        $this->postJson(route('webhooks.bosta'), $this->webhookBody($order, 41))
+            ->assertStatus(401);
+        $this->assertSame(OrderStatus::PENDING, $order->fresh()->status);
+
+        $this->call('POST', '/webhooks/bosta', [], [], [], [
+            'HTTP_X_BOSTA_TOKEN' => 'test-webhook-token',
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+        ], '<<<')->assertOk();
+
+        $this->postJson(route('webhooks.bosta'), $this->webhookBody($order, 30), $this->bostaHeaders())
+            ->assertOk();
+
+        $this->assertSame(OrderStatus::PENDING, $order->fresh()->status);
+        $this->assertSame(5, (int) $order->orderItems->first()->productItems->fresh()->quantity);
+        Mail::assertNothingSent();
+    }
+
+    public function test_webhook_state_41_and_45_email_once_and_do_not_touch_stock(): void
+    {
+        Mail::fake();
+        $order = $this->trackedOrder();
+        $stock = (int) $order->orderItems->first()->productItems->quantity;
+
+        $this->postJson(route('webhooks.bosta'), $this->webhookBody($order, '41'), $this->bostaHeaders())
+            ->assertOk();
+        $this->postJson(route('webhooks.bosta'), $this->webhookBody($order, 41), $this->bostaHeaders())
+            ->assertOk();
+
+        $this->assertSame(OrderStatus::OUT_FOR_DELIVERY, $order->fresh()->status);
+        $this->assertSame($stock, (int) $order->orderItems->first()->productItems->fresh()->quantity);
+        Mail::assertSent(OrderStatusUpdatedMail::class, 1);
+
+        $this->postJson(route('webhooks.bosta'), $this->webhookBody($order, 45), $this->bostaHeaders())
+            ->assertOk();
+        $this->postJson(route('webhooks.bosta'), $this->webhookBody($order, 45), $this->bostaHeaders())
+            ->assertOk();
+
+        $this->assertSame(OrderStatus::COMPLETED, $order->fresh()->status);
+        $this->assertSame($stock, (int) $order->orderItems->first()->productItems->fresh()->quantity);
+        Mail::assertSent(OrderStatusUpdatedMail::class, 2);
+    }
+
+    public function test_webhook_does_not_move_a_cancelled_order_or_a_mismatched_tracking_number(): void
+    {
+        Mail::fake();
+        $order = $this->trackedOrder(OrderStatus::CANCELLED);
+        $stock = (int) $order->orderItems->first()->productItems->quantity;
+
+        $this->postJson(route('webhooks.bosta'), $this->webhookBody($order, 45), $this->bostaHeaders())
+            ->assertOk();
+
+        $this->assertSame(OrderStatus::CANCELLED, $order->fresh()->status);
+        $this->assertSame($stock, (int) $order->orderItems->first()->productItems->fresh()->quantity);
+        Mail::assertNothingSent();
+
+        $open = $this->trackedOrder();
+        $body = $this->webhookBody($open, 41);
+        $body['trackingNumber'] = 'someone-else';
+
+        $this->postJson(route('webhooks.bosta'), $body, $this->bostaHeaders())->assertOk();
+        $this->assertSame(OrderStatus::PENDING, $open->fresh()->status);
+        Mail::assertNothingSent();
+    }
+
+    public function test_admin_cancel_terminates_bosta_without_rolling_back_the_order(): void
+    {
+        Mail::fake();
+        $admin = $this->makeAdmin();
+        $order = $this->trackedOrder();
+        $order->forceFill(['bosta_delivery_id' => 'del-9'])->save();
+
+        Http::fake(['*' => Http::response('ok', 200)]);
+
+        $this->actingAs($admin, 'admin')
+            ->from(route('order.list'))
+            ->put(route('order.changeStatus', $order->id), ['status' => OrderStatus::PROCESSING])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+        Http::assertNothingSent();
+
+        $this->actingAs($admin, 'admin')
+            ->from(route('order.list'))
+            ->put(route('order.changeStatus', $order->id), ['status' => OrderStatus::CANCELLED])
+            ->assertRedirect()
+            ->assertSessionHas('success', __('admin.order_status_updated_email_sent'));
+
+        $this->assertSame(OrderStatus::CANCELLED, $order->fresh()->status);
+        $this->assertNull($order->fresh()->bosta_error);
+        Http::assertSent(function ($request) {
+            return $request->method() === 'DELETE'
+                && $request->url() === 'https://app.bosta.co/api/v2/deliveries/business/del-9/terminate'
+                && $request->hasHeader('Authorization', 'test-key');
+        });
+        Http::assertSentCount(1);
+
+        $this->actingAs($admin, 'admin')
+            ->put(route('order.changeStatus', $order->id), ['status' => OrderStatus::CANCELLED]);
+        Http::assertSentCount(1);
+
+        Mail::assertSent(OrderStatusUpdatedMail::class, 2);
+    }
+
+    public function test_admin_cancel_survives_a_bosta_terminate_failure(): void
+    {
+        Mail::fake();
+        $order = $this->trackedOrder();
+        $order->forceFill(['bosta_delivery_id' => 'del-9', 'bosta_error' => 'old'])->save();
+
+        $this->fakeBosta(function () {
+            throw new ConnectionException('timed out');
+        });
+
+        $this->actingAs($this->makeAdmin(), 'admin')
+            ->from(route('order.list'))
+            ->put(route('order.changeStatus', $order->id), ['status' => OrderStatus::CANCELLED])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::CANCELLED, $fresh->status);
+        $this->assertStringContainsString('unavailable', $fresh->bosta_error);
+
+        $this->fakeBosta(['*' => Http::response('Delivery already terminated', 400)]);
+        $again = $this->trackedOrder();
+        $again->forceFill(['bosta_delivery_id' => 'del-8', 'bosta_error' => 'old'])->save();
+
+        $this->actingAs($this->makeAdmin('otheradmin'), 'admin')
+            ->from(route('order.list'))
+            ->put(route('order.changeStatus', $again->id), ['status' => OrderStatus::CANCELLED]);
+
+        $this->assertSame(OrderStatus::CANCELLED, $again->fresh()->status);
+        $this->assertNull($again->fresh()->bosta_error);
+    }
+
+    public function test_admin_cancel_without_a_delivery_does_not_call_bosta(): void
+    {
+        Mail::fake();
+        Http::fake();
+        $order = $this->trackedOrder();
+
+        $this->actingAs($this->makeAdmin(), 'admin')
+            ->from(route('order.list'))
+            ->put(route('order.changeStatus', $order->id), ['status' => OrderStatus::CANCELLED])
+            ->assertRedirect();
+
+        $this->assertSame(OrderStatus::CANCELLED, $order->fresh()->status);
+        Http::assertNothingSent();
+    }
+
+    protected function orderWithLines(string $method = 'cash'): orders
+    {
+        $user = User::factory()->create(['name' => 'Nour Gaser', 'email' => 'buyer@example.com']);
+        $city = $this->makeCity(['name' => 'Cairo']);
+        $address = addresses::create([
+            'user_id' => $user->id,
+            'address_line1' => '12 Nile St',
+            'address_line2' => 'Near the school',
+            'city' => (string) $city->id,
+            'country' => 'Egypt',
+            'phone_number' => '01023973877',
+        ]);
+        $withSku = $this->makeProduct(null, ['sku' => 'TL-00012']);
+        $withoutSku = $this->makeProduct(null, ['name' => 'Plain Shirt', 'sku' => null]);
+        $order = orders::create([
+            'user_id' => $user->id,
+            'total_amount' => 180,
+            'status' => OrderStatus::PENDING,
+            'city_id' => $city->id,
+            'address_id' => $address->id,
+        ]);
+        orderItems::create([
+            'orders_id' => $order->id,
+            'products_id' => $withSku->id,
+            'quantity' => 2,
+            'size' => 'M',
+            'price' => 100,
+        ]);
+        orderItems::create([
+            'orders_id' => $order->id,
+            'products_id' => $withoutSku->id,
+            'quantity' => 1,
+            'size' => 'L',
+            'price' => 80,
+        ]);
+        payments::create([
+            'orders_id' => $order->id,
+            'amount' => 180,
+            'status' => 'pending',
+            'payment_method' => $method,
+        ]);
+
+        return $order->fresh(['orderItems']);
+    }
+
+    protected function trackedOrder(string $status = OrderStatus::PENDING): orders
+    {
+        $user = User::factory()->create();
+        $product = $this->makeProduct(null, ['sku' => 'TL-'.substr(uniqid(), -8)]);
+        $size = $this->makeSize($product, ['quantity' => 5]);
+        $order = orders::create([
+            'user_id' => $user->id,
+            'total_amount' => 90,
+            'status' => $status,
+            'city_id' => $this->makeCity()->id,
+            'bosta_tracking_number' => 'TN-'.$user->id,
+        ]);
+        orderItems::create([
+            'orders_id' => $order->id,
+            'products_id' => $product->id,
+            'size_id' => $size->id,
+            'quantity' => 1,
+            'size' => 'M',
+            'price' => 90,
+        ]);
+
+        return $order->fresh(['orderItems.productItems']);
+    }
+
+    protected function webhookBody(orders $order, mixed $state): array
+    {
+        return [
+            'state' => $state,
+            'businessReference' => (string) $order->id,
+            'trackingNumber' => $order->bosta_tracking_number,
+        ];
+    }
+
+    protected function bostaHeaders(): array
+    {
+        return ['X-Bosta-Token' => 'test-webhook-token'];
+    }
+
+    protected function fakeBosta(mixed $callback): void
+    {
+        Http::swap(new Factory);
+        Http::fake($callback);
+    }
+
+    protected function makeAdmin(string $username = 'statusadmin'): Admin
+    {
+        return Admin::query()->create([
+            'username' => $username,
+            'email' => $username.'@example.com',
+            'password' => bcrypt('secret12'),
+            'is_active' => true,
+            'is_hidden' => false,
+        ]);
+    }
+}

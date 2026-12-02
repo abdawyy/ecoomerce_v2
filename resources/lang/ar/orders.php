@@ -36,6 +36,8 @@ return [
     'stock_item_missing' => 'مقاس من هذا الطلب لم يعد موجودًا في سجل المخزون، ولم تتغير الحالة.',
     'update' => 'تحديث الحالة',
     'print_receipt' => 'طباعة الفاتورة',
+    'bosta_tracking' => 'تتبع Bosta',
+    'bosta_error' => 'Bosta',
     'breadcrumb_show' => 'عرض الطلب',
 
 ];

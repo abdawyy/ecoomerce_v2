@@ -31,4 +31,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'bosta' => [
+        'key' => env('BOSTA_API_KEY'),
+        'webhook_token' => env('BOSTA_WEBHOOK_TOKEN'),
+        'base_url' => env('BOSTA_BASE_URL', 'https://app.bosta.co/api/v2'),
+    ],
+
 ];

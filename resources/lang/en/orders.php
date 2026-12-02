@@ -36,6 +36,8 @@ return [
     'stock_item_missing' => 'A size from this order is no longer in stock records, so the status was not changed.',
     'update' => 'Update Status',
     'print_receipt' => 'Print Receipt',
+    'bosta_tracking' => 'Bosta tracking',
+    'bosta_error' => 'Bosta',
     'breadcrumb_show' => 'Show Order',
 
 ];

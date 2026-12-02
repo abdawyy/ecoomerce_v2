@@ -24,6 +24,9 @@ class orders extends Model
         'address_id',
         'delivery_fee',
         'meta_event_id',
+        'bosta_delivery_id',
+        'bosta_tracking_number',
+        'bosta_error',
     ];
     protected $table = 'orders';
 

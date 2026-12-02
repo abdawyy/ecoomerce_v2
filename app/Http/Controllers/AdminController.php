@@ -5,8 +5,6 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
-use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Admin;
 use App\Traits\Apptraits;
 use App\Models\orders;
@@ -14,6 +12,8 @@ use App\Models\User;
 use App\Services\AdminCustomerProfileService;
 use App\Services\AnalyticsService;
 use App\Services\AdminNotificationService;
+use App\Services\BostaService;
+use App\Services\OrderStatusNotifier;
 use App\Support\OrderStatus;
 use Carbon\Carbon;
 
@@ -481,25 +481,21 @@ class AdminController extends Controller
             return redirect()->back()->with('success', __('admin.order_status_updated'));
         }
 
-        $order->load(['user:id,name,email', 'guestUser:id,name,email']);
-        $customerEmail = $order->user->email ?? $order->guestUser->email ?? null;
+        $result = app(OrderStatusNotifier::class)->notify($order, $from, $to);
 
-        if (! $customerEmail) {
-            return redirect()->back()->with('error', __('admin.order_status_updated_email_failed'));
+        if ($to === OrderStatus::CANCELLED) {
+            try {
+                app(BostaService::class)->terminate($order->fresh());
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
-        try {
-            Mail::to($customerEmail)->send(new OrderStatusUpdatedMail($order->fresh([
-                'user:id,name,email',
-                'guestUser:id,name,email',
-            ])));
-        } catch (\Throwable $e) {
-            report($e);
-
-            return redirect()->back()->with('error', __('admin.order_status_updated_email_failed'));
-        }
-
-        return redirect()->back()->with('success', __('admin.order_status_updated_email_sent'));
+        return match ($result) {
+            OrderStatusNotifier::SENT => redirect()->back()->with('success', __('admin.order_status_updated_email_sent')),
+            OrderStatusNotifier::UNCHANGED => redirect()->back()->with('success', __('admin.order_status_updated')),
+            default => redirect()->back()->with('error', __('admin.order_status_updated_email_failed')),
+        };
     }
     public function userShow($id, AdminCustomerProfileService $profiles)
     {

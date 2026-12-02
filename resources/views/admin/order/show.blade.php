@@ -37,6 +37,12 @@
                     <p><strong>{{ __('orders.discount_code') }}:</strong> {{ $order->discountCodes->code ?? 'N/A' }}</p>
                     <p><strong>{{ __('orders.date') }}:</strong> {{ $order->created_at->format('Y-m-d H:i') }}</p>
                     <p><strong>{{ __('orders.status') }}:</strong> {{ $order->status ?? 'Pending' }}</p>
+                    @if ($order->bosta_tracking_number)
+                        <p><strong>{{ __('orders.bosta_tracking') }}:</strong> {{ $order->bosta_tracking_number }}</p>
+                    @endif
+                    @if ($order->bosta_error)
+                        <p class="bosta-admin-note"><strong>{{ __('orders.bosta_error') }}:</strong> {{ $order->bosta_error }}</p>
+                    @endif
                 </div>
             </div>
 
@@ -146,7 +152,8 @@
         #sidebar,
         #printButton,
         form,
-        .btn {
+        .btn,
+        .bosta-admin-note {
             display: none;
         }
 
