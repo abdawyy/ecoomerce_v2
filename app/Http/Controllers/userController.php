@@ -7,6 +7,7 @@ use App\Traits\Apptraits;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
+
 class userController extends Controller
 {
     use Apptraits;
