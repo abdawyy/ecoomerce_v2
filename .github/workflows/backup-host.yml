@@ -1,0 +1,82 @@
+# Snapshot production DB, image folders, and a git branch.
+# Does not change product images on the live site.
+
+name: Backup host
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/backup-host.yml"
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create DB, image, and git backups on the server
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: 76.13.153.167
+          username: root
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: 22
+          script: |
+            set -euo pipefail
+            APP=/home/app.egytechsolutions.com/public_html
+            STAMP=$(date +%Y%m%d-%H%M%S)
+            OUT=/root/backups-bosta/$STAMP
+            mkdir -p "$OUT"
+            cd "$APP"
+            php <<'PHP'
+            <?php
+            $env = [];
+            foreach (file('.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+                $line = trim($line);
+                if ($line === '' || $line[0] === '#' || !str_contains($line, '=')) {
+                    continue;
+                }
+                [$k, $v] = explode('=', $line, 2);
+                $env[trim($k)] = trim($v, " \t\"'");
+            }
+            $out = '/tmp/bosta-db-backup.sh';
+            $keys = ['DB_HOST','DB_PORT','DB_DATABASE','DB_USERNAME','DB_PASSWORD'];
+            $buf = "#!/bin/bash\nset -euo pipefail\n";
+            foreach ($keys as $k) {
+                $v = str_replace(["\\", "'"], ["\\\\", "'\\''"], $env[$k] ?? '');
+                $buf .= $k."='".$v."'\n";
+            }
+            file_put_contents($out, $buf);
+            PHP
+            # shellcheck disable=SC1091
+            source /tmp/bosta-db-backup.sh
+            rm -f /tmp/bosta-db-backup.sh
+            mysqldump --single-transaction --quick \
+              -h"$DB_HOST" -P"${DB_PORT:-3306}" -u"$DB_USERNAME" -p"$DB_PASSWORD" \
+              "$DB_DATABASE" > "$OUT/${DB_DATABASE}.sql"
+            unset DB_PASSWORD
+            tar -czf "$OUT/images.tar.gz" -C "$APP" \
+              storage/app/public/uploads \
+              public/assets/img
+            if [ -d "$APP/.git" ]; then
+              git -C "$APP" branch "backup-host-$STAMP" || true
+              git -C "$APP" push origin "backup-host-$STAMP" || true
+            fi
+            ln -sfn "$OUT" /root/backups-bosta/latest
+            ls -lh "$OUT"
+
+      - name: Copy backups to the runner
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh host-backup
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          scp -o StrictHostKeyChecking=no -P 22 -r root@76.13.153.167:/root/backups-bosta/latest/. host-backup/
+          ls -lh host-backup
+
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-backup
+          path: host-backup
+          retention-days: 14
