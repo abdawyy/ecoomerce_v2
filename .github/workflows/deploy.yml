@@ -32,11 +32,17 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           REMOTE_APP_PATH: ${{ secrets.REMOTE_APP_PATH }}
-          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY }}
-          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN }}
+          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY != '' && secrets.BOSTA_API_KEY || vars.BOSTA_API_KEY }}
+          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN != '' && secrets.BOSTA_WEBHOOK_TOKEN || vars.BOSTA_WEBHOOK_TOKEN }}
         run: |
+          echo "BOSTA_API_KEY_LEN=${#BOSTA_API_KEY}"
+          echo "BOSTA_WEBHOOK_TOKEN_LEN=${#BOSTA_WEBHOOK_TOKEN}"
+          echo "SSH_HOST_LEN=${#SSH_HOST}"
+          echo "SSH_USER_LEN=${#SSH_USER}"
+          echo "SSH_KEY_LEN=${#SSH_PRIVATE_KEY}"
+          echo "REMOTE_APP_PATH_LEN=${#REMOTE_APP_PATH}"
           if [ -z "$BOSTA_API_KEY" ] || [ -z "$BOSTA_WEBHOOK_TOKEN" ]; then
-            echo "BOSTA_API_KEY and BOSTA_WEBHOOK_TOKEN are required"
+            echo "Add BOSTA_API_KEY and BOSTA_WEBHOOK_TOKEN as repository Actions secrets on abdawyy/ecoomerce_v2 (Settings > Secrets and variables > Actions). Environment secrets are not used."
             exit 1
           fi
           if [ -n "$SSH_PRIVATE_KEY" ] && [ -n "$SSH_HOST" ] && [ -n "$SSH_USER" ] && [ -n "$REMOTE_APP_PATH" ]; then
@@ -50,8 +56,8 @@ jobs:
         if: steps.secrets.outputs.inject == 'true'
         uses: appleboy/ssh-action@v1.2.0
         env:
-          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY }}
-          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN }}
+          BOSTA_API_KEY: ${{ secrets.BOSTA_API_KEY != '' && secrets.BOSTA_API_KEY || vars.BOSTA_API_KEY }}
+          BOSTA_WEBHOOK_TOKEN: ${{ secrets.BOSTA_WEBHOOK_TOKEN != '' && secrets.BOSTA_WEBHOOK_TOKEN || vars.BOSTA_WEBHOOK_TOKEN }}
           REMOTE_APP_PATH: ${{ secrets.REMOTE_APP_PATH }}
         with:
           host: ${{ secrets.SSH_HOST }}
