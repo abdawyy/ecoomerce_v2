@@ -99,7 +99,7 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index')->with('error', __('checkout.cart_empty'));
         }
 
-        $validated = $request->validate($this->checkoutFieldRules($guest));
+        $validated = $request->validate($this->checkoutFieldRules($guest), $this->checkoutFieldMessages());
         session(['checkout_details' => $validated]);
 
         return redirect()->route('checkout.payment');
@@ -154,7 +154,7 @@ class CheckoutController extends Controller
             'address_line2' => 'nullable|string|max:255',
             'city' => ['required', 'integer', Cities::activeIdRule()],
             'country' => 'nullable|string|max:100',
-            'phone_number' => ['required', 'string', 'min:8', 'max:20', 'regex:/^[0-9+\-\s()]+$/'],
+            'phone_number' => ['required', 'string', 'regex:/^01[0125][0-9]{8}$/'],
             'promo_code' => ['nullable', 'string', 'max:50', new ValidPromoCode],
         ];
 
@@ -171,6 +171,14 @@ class CheckoutController extends Controller
         ];
 
         return $rules;
+    }
+
+    protected function checkoutFieldMessages(): array
+    {
+        return [
+            'phone_number.required' => __('checkout.phone_invalid'),
+            'phone_number.regex' => __('checkout.phone_invalid'),
+        ];
     }
 
     protected function redirectIfCartExceedsStock()
@@ -205,7 +213,7 @@ class CheckoutController extends Controller
     {
         $userId = Auth::id();
 
-        $validatedData = $request->validate($this->checkoutFieldRules(false));
+        $validatedData = $request->validate($this->checkoutFieldRules(false), $this->checkoutFieldMessages());
 
         if (! $this->cartHasItems($userId, false)) {
             return redirect()->route('cart.index')->with('error', __('checkout.cart_empty'));
@@ -270,7 +278,7 @@ class CheckoutController extends Controller
 
     protected function processGuestOrder(Request $request)
     {
-        $validatedData = $request->validate($this->checkoutFieldRules(true));
+        $validatedData = $request->validate($this->checkoutFieldRules(true), $this->checkoutFieldMessages());
 
         if (! $this->cartHasItems(null, true)) {
             return redirect()->route('cart.index')->with('error', __('checkout.cart_empty'));

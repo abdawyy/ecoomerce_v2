@@ -67,14 +67,14 @@
                                 <div class="row g-3">
                                     @guest
                                         <div class="col-12 col-md-6">
-                                            <label for="email" class="form-label">{{ __('checkout.email') }}</label>
+                                            <label for="email" class="form-label">{{ __('checkout.email') }} <span class="text-danger">*</span></label>
                                             <input type="email" name="email" id="email"
                                                    class="form-control @error('email') is-invalid @enderror"
                                                    value="{{ old('email') }}" required>
                                             @error('email')<div class="text-danger small">{{ $message }}</div>@enderror
                                         </div>
                                         <div class="col-12 col-md-6">
-                                            <label for="full_name" class="form-label">{{ __('checkout.full_name') }}</label>
+                                            <label for="full_name" class="form-label">{{ __('checkout.full_name') }} <span class="text-danger">*</span></label>
                                             <input type="text" name="full_name" id="full_name"
                                                    class="form-control @error('full_name') is-invalid @enderror"
                                                    value="{{ old('full_name') }}" required>
@@ -82,7 +82,7 @@
                                         </div>
                                     @else
                                         <div class="col-12">
-                                            <label for="full_name" class="form-label">{{ __('checkout.full_name') }}</label>
+                                            <label for="full_name" class="form-label">{{ __('checkout.full_name') }} <span class="text-danger">*</span></label>
                                             <input type="text" name="full_name" id="full_name"
                                                    class="form-control @error('full_name') is-invalid @enderror"
                                                    value="{{ old('full_name', Auth::user()->name ?? '') }}" required>
@@ -91,7 +91,7 @@
                                     @endguest
 
                                     <div class="col-12">
-                                        <label for="address_line_1" class="form-label">{{ __('checkout.address_line1') }}</label>
+                                        <label for="address_line_1" class="form-label">{{ __('checkout.address_line1') }} <span class="text-danger">*</span></label>
                                         <input type="text" name="address_line1" id="address_line_1"
                                                class="form-control @error('address_line1') is-invalid @enderror"
                                                value="{{ old('address_line1') }}" required>
@@ -107,7 +107,7 @@
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="city" class="form-label">{{ __('checkout.city') }}</label>
+                                        <label for="city" class="form-label">{{ __('checkout.city') }} <span class="text-danger">*</span></label>
                                         <select name="city" id="city" class="form-select @error('city') is-invalid @enderror" required>
                                             <option value="" disabled {{ old('city') ? '' : 'selected' }}>{{ __('checkout.select_city') }}</option>
                                             @foreach ($cities as $cityOption)
@@ -131,15 +131,21 @@
                                         <label for="country" class="form-label">{{ __('checkout.country') }}</label>
                                         <input type="text" name="country" id="country"
                                                class="form-control @error('country') is-invalid @enderror"
-                                               value="{{ old('country') }}" required>
+                                               value="{{ old('country') }}">
                                         @error('country')<div class="text-danger small">{{ $message }}</div>@enderror
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="phone_number" class="form-label">{{ __('checkout.phone_number') }}</label>
-                                        <input type="text" name="phone_number" id="phone_number"
+                                        <label for="phone_number" class="form-label">{{ __('checkout.phone_number') }} <span class="text-danger">*</span></label>
+                                        <input type="tel" name="phone_number" id="phone_number"
                                                class="form-control @error('phone_number') is-invalid @enderror"
-                                               value="{{ old('phone_number') }}" required>
+                                               value="{{ old('phone_number') }}"
+                                               inputmode="numeric"
+                                               maxlength="11"
+                                               pattern="01[0125][0-9]{8}"
+                                               placeholder="{{ __('checkout.phone_placeholder') }}"
+                                               title="{{ __('checkout.phone_invalid') }}"
+                                               required>
                                         @error('phone_number')<div class="text-danger small">{{ $message }}</div>@enderror
                                     </div>
 

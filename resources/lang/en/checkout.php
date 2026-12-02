@@ -13,6 +13,8 @@ return [
     'postal_code' => 'Postal Code',
     'country' => 'Area',
     'phone_number' => 'Phone Number',
+    'phone_invalid' => 'Enter a valid Egyptian mobile number (01 followed by 10 digits, e.g. 01012345678).',
+    'phone_placeholder' => '01012345678',
     'promo_code' => 'Promo Code (Optional)',
     'enter_promo' => 'Enter promo code',
     'summary' => 'Summary',

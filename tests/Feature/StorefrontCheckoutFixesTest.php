@@ -336,4 +336,42 @@ class StorefrontCheckoutFixesTest extends TestCase
             'quantity' => 1,
         ]);
     }
+
+    public function test_checkout_details_reject_invalid_egyptian_phone(): void
+    {
+        $product = $this->makeProduct();
+        $size = $this->makeSize($product);
+        $city = $this->makeCity();
+
+        $this->withSession([
+            'cart' => $this->guestCartPayload($product, $size, 1),
+            'checkout_token' => 'tok-phone',
+        ])->post(route('checkout.payment.store'), [
+            'checkout_token' => 'tok-phone',
+            'email' => 'm.b.a.a.i@hotmail.com',
+            'full_name' => 'Mustafa Anwar',
+            'address_line1' => 'cairo',
+            'city' => $city->id,
+            'phone_number' => '14333108',
+        ])->assertSessionHasErrors('phone_number');
+    }
+
+    public function test_checkout_details_accept_egyptian_mobile(): void
+    {
+        $product = $this->makeProduct();
+        $size = $this->makeSize($product);
+        $city = $this->makeCity();
+
+        $this->withSession([
+            'cart' => $this->guestCartPayload($product, $size, 1),
+            'checkout_token' => 'tok-phone-ok',
+        ])->post(route('checkout.payment.store'), [
+            'checkout_token' => 'tok-phone-ok',
+            'email' => 'm.b.a.a.i@hotmail.com',
+            'full_name' => 'Mustafa Anwar',
+            'address_line1' => 'cairo',
+            'city' => $city->id,
+            'phone_number' => '01012345678',
+        ])->assertRedirect(route('checkout.payment'));
+    }
 }
