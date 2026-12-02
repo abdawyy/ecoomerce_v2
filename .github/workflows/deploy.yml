@@ -46,16 +46,9 @@ jobs:
           echo "SSH_HOST_LEN=${#SSH_HOST}"
           echo "SSH_USER_LEN=${#SSH_USER}"
           echo "REMOTE_APP_PATH_LEN=${#REMOTE_APP_PATH}"
-          if [ -n "$SSH_HOST" ] && [ -n "$SSH_USER" ] && [ -n "$REMOTE_APP_PATH" ]; then
-            echo "inject=true" >> "$GITHUB_OUTPUT"
-            echo "inject=true"
-          else
-            echo "inject=false" >> "$GITHUB_OUTPUT"
-            echo "SSH_HOST, SSH_USER, or REMOTE_APP_PATH is missing. Skipping server .env update."
-          fi
+          echo "inject=true" >> "$GITHUB_OUTPUT"
 
       - name: Upsert Bosta keys and migrate
-        if: steps.secrets.outputs.inject == 'true'
         uses: appleboy/ssh-action@v1.2.0
         env:
           BOSTA_API_KEY: ${{ secrets.BOSTA_LIVE_KEY }}
