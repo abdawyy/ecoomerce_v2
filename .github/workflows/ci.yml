@@ -29,3 +29,4 @@ jobs:
         env:
           BOSTA_API_KEY: test-key
           BOSTA_WEBHOOK_TOKEN: test-webhook-token
+          BOSTA_FULFILLMENT_KEY: test-fulfillment-key

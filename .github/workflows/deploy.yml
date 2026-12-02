@@ -1,11 +1,12 @@
-# Injects Bosta keys into the server .env and pings the Bosta API.
+# Injects Bosta shipping + fulfillment keys into the server .env.
 # SSH host/user/path are hardcoded because GitHub was not passing SSH_HOST.
-# No image files are touched.
+# No git pull, migrate, or image files.
 #
-# Secrets:
-# - BOSTA_LIVE_KEY / BOSTA_LIVE_TOKEN (preferred)
-# - BOSTA_API_KEY / BOSTA_WEBHOOK_TOKEN (fallback)
-# - SSH_PRIVATE_KEY
+# Variables:
+# - BOSTA_LIVE_KEY / BOSTA_LIVE_TOKEN (shipping)
+# - BOSTA_FULFILLMENT_KEY (fulfillment; boost_...)
+# Secret:
+# - SSH_PRIVATE_KEY (OpenSSH key, not the boost_ key)
 
 name: Deploy Bosta secrets
 
@@ -46,6 +47,36 @@ jobs:
           fi
           echo "Bosta API key is valid"
 
+  ping-fulfillment:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Call Bosta fulfillment API
+        env:
+          BOSTA_FULFILLMENT_KEY: ${{ vars.BOSTA_FULFILLMENT_KEY }}
+          BOSTA_FULFILLMENT_KEY_FALLBACK: ${{ vars.SSH_PRIVATE_KEY }}
+        run: |
+          if [ -z "$BOSTA_FULFILLMENT_KEY" ]; then
+            case "${BOSTA_FULFILLMENT_KEY_FALLBACK:-}" in
+              boost_*) BOSTA_FULFILLMENT_KEY="$BOSTA_FULFILLMENT_KEY_FALLBACK" ;;
+            esac
+          fi
+          echo "BOSTA_FULFILLMENT_KEY_LEN=${#BOSTA_FULFILLMENT_KEY}"
+          if [ -z "$BOSTA_FULFILLMENT_KEY" ]; then
+            echo "Bosta fulfillment key is empty"
+            exit 1
+          fi
+          code=$(curl -sS -o /tmp/bosta-ff.json -w "%{http_code}" \
+            -H "Authorization: ${BOSTA_FULFILLMENT_KEY}" \
+            -H "Content-Type: application/json" \
+            "https://api-fulfillment.bosta.co/api/v1/inventory/products?page=1&limit=1")
+          echo "BOSTA_FF_HTTP=$code"
+          if [ "$code" != "200" ] && [ "$code" != "201" ]; then
+            echo "Fulfillment API did not return 200 (HTTP $code)"
+            exit 1
+          fi
+          echo "Bosta fulfillment key is valid"
+
   inject-env:
     runs-on: ubuntu-latest
     steps:
@@ -58,20 +89,27 @@ jobs:
           BOSTA_WEBHOOK_TOKEN: ${{ vars.BOSTA_LIVE_TOKEN }}
           BOSTA_WEBHOOK_TOKEN_FALLBACK: ${{ secrets.BOSTA_LIVE_TOKEN }}
           BOSTA_WEBHOOK_TOKEN_FALLBACK2: ${{ secrets.BOSTA_WEBHOOK_TOKEN }}
+          BOSTA_FULFILLMENT_KEY: ${{ vars.BOSTA_FULFILLMENT_KEY }}
+          BOSTA_FULFILLMENT_KEY_FALLBACK: ${{ vars.SSH_PRIVATE_KEY }}
           REMOTE_APP_PATH: /home/app.egytechsolutions.com/public_html
         with:
           host: 76.13.153.167
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: 22
-          envs: BOSTA_API_KEY,BOSTA_API_KEY_FALLBACK,BOSTA_API_KEY_FALLBACK2,BOSTA_WEBHOOK_TOKEN,BOSTA_WEBHOOK_TOKEN_FALLBACK,BOSTA_WEBHOOK_TOKEN_FALLBACK2,REMOTE_APP_PATH
+          envs: BOSTA_API_KEY,BOSTA_API_KEY_FALLBACK,BOSTA_API_KEY_FALLBACK2,BOSTA_WEBHOOK_TOKEN,BOSTA_WEBHOOK_TOKEN_FALLBACK,BOSTA_WEBHOOK_TOKEN_FALLBACK2,BOSTA_FULFILLMENT_KEY,BOSTA_FULFILLMENT_KEY_FALLBACK,REMOTE_APP_PATH
           script: |
             set -euo pipefail
             if [ -z "${BOSTA_API_KEY:-}" ]; then BOSTA_API_KEY="${BOSTA_API_KEY_FALLBACK:-}"; fi
             if [ -z "${BOSTA_API_KEY:-}" ]; then BOSTA_API_KEY="${BOSTA_API_KEY_FALLBACK2:-}"; fi
             if [ -z "${BOSTA_WEBHOOK_TOKEN:-}" ]; then BOSTA_WEBHOOK_TOKEN="${BOSTA_WEBHOOK_TOKEN_FALLBACK:-}"; fi
             if [ -z "${BOSTA_WEBHOOK_TOKEN:-}" ]; then BOSTA_WEBHOOK_TOKEN="${BOSTA_WEBHOOK_TOKEN_FALLBACK2:-}"; fi
-            export BOSTA_API_KEY BOSTA_WEBHOOK_TOKEN
+            if [ -z "${BOSTA_FULFILLMENT_KEY:-}" ]; then
+              case "${BOSTA_FULFILLMENT_KEY_FALLBACK:-}" in
+                boost_*) BOSTA_FULFILLMENT_KEY="${BOSTA_FULFILLMENT_KEY_FALLBACK}" ;;
+              esac
+            fi
+            export BOSTA_API_KEY BOSTA_WEBHOOK_TOKEN BOSTA_FULFILLMENT_KEY
             APP_PATH="${REMOTE_APP_PATH:-/home/app.egytechsolutions.com/public_html}"
             cd "$APP_PATH"
             # Do not git pull, migrate, or touch image folders.
@@ -86,8 +124,10 @@ jobs:
                 'BOSTA_API_KEY' => getenv('BOSTA_API_KEY') ?: '',
                 'BOSTA_WEBHOOK_TOKEN' => getenv('BOSTA_WEBHOOK_TOKEN') ?: '',
                 'BOSTA_BASE_URL' => 'https://app.bosta.co/api/v2',
+                'BOSTA_FULFILLMENT_KEY' => getenv('BOSTA_FULFILLMENT_KEY') ?: '',
+                'BOSTA_FULFILLMENT_BASE_URL' => 'https://api-fulfillment.bosta.co/api/v1',
             ];
-            foreach (['BOSTA_API_KEY', 'BOSTA_WEBHOOK_TOKEN'] as $required) {
+            foreach (['BOSTA_API_KEY', 'BOSTA_WEBHOOK_TOKEN', 'BOSTA_FULFILLMENT_KEY'] as $required) {
                 if ($updates[$required] === '') {
                     fwrite(STDERR, $required." is empty\n");
                     exit(1);
