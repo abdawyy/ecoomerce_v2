@@ -25,6 +25,7 @@ use App\Http\Controllers\AdminCatalogFilterController;
 use App\Http\Controllers\HomeCardController;
 use App\Http\Controllers\AdminNotificationController;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\BostaFulfillmentWebhookController;
 use App\Http\Controllers\BostaWebhookController;
 use App\Http\Controllers\StorageFileController;
 
@@ -39,6 +40,7 @@ use App\Http\Controllers\StorageFileController;
 |
 */
 Route::post('/webhooks/bosta', BostaWebhookController::class)->name('webhooks.bosta');
+Route::post('/webhooks/bosta-fulfillment', BostaFulfillmentWebhookController::class)->name('webhooks.bosta-fulfillment');
 
 Route::get('/storage/{path}', [StorageFileController::class, 'show'])
     ->where('path', '.*')

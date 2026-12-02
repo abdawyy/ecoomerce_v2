@@ -12,7 +12,7 @@ use App\Models\User;
 use App\Services\AdminCustomerProfileService;
 use App\Services\AnalyticsService;
 use App\Services\AdminNotificationService;
-use App\Services\BostaService;
+use App\Services\BostaLogistics;
 use App\Services\OrderStatusNotifier;
 use App\Support\OrderStatus;
 use Carbon\Carbon;
@@ -485,7 +485,7 @@ class AdminController extends Controller
 
         if ($to === OrderStatus::CANCELLED) {
             try {
-                app(BostaService::class)->terminate($order->fresh());
+                app(BostaLogistics::class)->cancel($order->fresh());
             } catch (\Throwable $e) {
                 report($e);
             }

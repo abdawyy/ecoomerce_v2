@@ -67,7 +67,7 @@ jobs:
             exit 1
           fi
           code=$(curl -sS -o /tmp/bosta-ff.json -w "%{http_code}" \
-            -H "Authorization: ${BOSTA_FULFILLMENT_KEY}" \
+            -H "x-api-key: ${BOSTA_FULFILLMENT_KEY}" \
             -H "Content-Type: application/json" \
             "https://api-fulfillment.bosta.co/api/v1/inventory/products?page=1&limit=1")
           echo "BOSTA_FF_HTTP=$code"

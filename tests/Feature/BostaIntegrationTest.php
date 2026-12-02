@@ -10,6 +10,7 @@ use App\Models\orders;
 use App\Models\payments;
 use App\Models\shoppingCart;
 use App\Models\User;
+use App\Services\BostaLogistics;
 use App\Services\BostaService;
 use App\Support\OrderStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,6 +34,8 @@ class BostaIntegrationTest extends TestCase
             'services.bosta.key' => 'test-key',
             'services.bosta.webhook_token' => 'test-webhook-token',
             'services.bosta.base_url' => 'https://app.bosta.co',
+            'services.bosta.fulfillment_key' => '',
+            'services.bosta.fulfillment_base_url' => 'https://api-fulfillment.bosta.co/api/v1',
         ]);
     }
 
@@ -463,6 +466,81 @@ class BostaIntegrationTest extends TestCase
     {
         Http::swap(new Factory);
         Http::fake($callback);
+    }
+
+    public function test_fulfillment_create_uses_x_api_key_and_sku_code(): void
+    {
+        config(['services.bosta.fulfillment_key' => 'boost-test']);
+        Http::fake([
+            'api-fulfillment.bosta.co/api/v1/inventory/products/*' => Http::response([
+                'data' => ['skuCode' => 'tl-00012', 'availableQuantity' => 9],
+            ], 200),
+            'api-fulfillment.bosta.co/api/v1/zones' => Http::response([
+                'data' => [[
+                    'cityId' => 'FceDyHXwpSYYF9zGW',
+                    'cityName' => 'Cairo',
+                    'districts' => [[
+                        'districtId' => 'zDdEL5RT52B',
+                        'districtName' => 'Abdeen',
+                        'dropOffAvailability' => true,
+                    ]],
+                ]],
+            ], 200),
+            'api-fulfillment.bosta.co/api/v1/orders' => Http::response([
+                'data' => ['order' => ['id' => 'B12345']],
+            ], 201),
+        ]);
+
+        $order = $this->trackedOrder();
+        $order->forceFill(['bosta_tracking_number' => null, 'bosta_delivery_id' => null])->save();
+        $order->orderItems->first()->product->forceFill(['sku' => 'TL.WN.JK.MK.1'])->save();
+
+        app(BostaLogistics::class)->createForOrder($order->fresh(['orderItems.product', 'address', 'cities', 'payments']));
+
+        $this->assertSame('ff:B12345', $order->fresh()->bosta_delivery_id);
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && str_ends_with(parse_url($request->url(), PHP_URL_PATH) ?? '', '/orders')
+                && $request->header('x-api-key')[0] === 'boost-test'
+                && $request->data()['items'][0]['skuCode'] === 'tl.wn.jk.mk.1';
+        });
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/deliveries'));
+    }
+
+    public function test_fulfillment_falls_back_to_shipping_when_stock_is_zero(): void
+    {
+        config(['services.bosta.fulfillment_key' => 'boost-test']);
+        Http::fake([
+            'api-fulfillment.bosta.co/api/v1/inventory/products/*' => Http::response([
+                'data' => ['skuCode' => 'tl-00012', 'availableQuantity' => 0],
+            ], 200),
+            'app.bosta.co/*' => Http::response([
+                'data' => ['_id' => 'del-ship', 'trackingNumber' => '88001'],
+            ], 200),
+        ]);
+
+        $order = $this->trackedOrder();
+        $order->forceFill(['bosta_tracking_number' => null, 'bosta_delivery_id' => null])->save();
+        app(BostaLogistics::class)->createForOrder($order->fresh(['orderItems.product']));
+
+        $this->assertSame('88001', $order->fresh()->bosta_tracking_number);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/deliveries'));
+    }
+
+    public function test_fulfillment_webhook_marks_out_for_delivery(): void
+    {
+        $order = $this->trackedOrder();
+        $order->forceFill(['bosta_delivery_id' => 'ff:B12345'])->save();
+
+        $this->postJson(route('webhooks.bosta-fulfillment', ['token' => 'test-webhook-token']), [
+            'id' => 'B12345',
+            'uniqueOrderReference' => (string) $order->id,
+            'status' => 'OUT_FOR_DELIVERY',
+            'trackingNumber' => 'FF-99',
+        ])->assertOk();
+
+        $this->assertSame(OrderStatus::OUT_FOR_DELIVERY, $order->fresh()->status);
+        $this->assertSame('FF-99', $order->fresh()->bosta_tracking_number);
     }
 
     protected function makeAdmin(string $username = 'statusadmin'): Admin

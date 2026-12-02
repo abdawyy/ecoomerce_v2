@@ -15,7 +15,7 @@ use App\Models\shoppingCart;
 use App\Rules\ValidPromoCode;
 use App\Services\PdfService;
 use App\Services\AnalyticsService;
-use App\Services\BostaService;
+use App\Services\BostaLogistics;
 use App\Services\MetaPixelService;
 use App\Services\ShippingService;
 use App\Support\InvoiceDownload;
@@ -417,7 +417,7 @@ class CheckoutController extends Controller
             }
 
             try {
-                app(BostaService::class)->createForOrder($order);
+                app(BostaLogistics::class)->createForOrder($order);
             } catch (\Throwable $e) {
                 report($e);
             }

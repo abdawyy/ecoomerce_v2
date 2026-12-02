@@ -106,7 +106,7 @@ class BostaService
 
         $order->refresh();
 
-        if (! filled($order->bosta_delivery_id)) {
+        if (! filled($order->bosta_delivery_id) || str_starts_with((string) $order->bosta_delivery_id, 'ff:')) {
             return;
         }
 
