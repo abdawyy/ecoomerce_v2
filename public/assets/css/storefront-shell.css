@@ -1506,6 +1506,7 @@ a.checkout-step-link:hover .checkout-step-label {
 }
 
 .collection-carousel-wrap {
+    --collection-gutter: max(0.75rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), clamp(0.75rem, 2vw, 1.5rem));
     position: relative;
     width: 100%;
     max-width: 100%;
@@ -1524,7 +1525,8 @@ a.checkout-step-link:hover .checkout-step-label {
     scroll-behavior: smooth;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-inline: clamp(0.75rem, 2vw, 1.5rem);
+    padding-inline: var(--collection-gutter);
+    scroll-padding-inline: var(--collection-gutter);
     overscroll-behavior-x: contain;
 }
 
@@ -1598,11 +1600,25 @@ a.checkout-step-link:hover .checkout-step-label {
 }
 
 .collection-ctrl-prev {
-    inset-inline-start: 10px;
+    inset-inline-start: max(6px, calc(var(--collection-gutter) - 8px));
 }
 
 .collection-ctrl-next {
-    inset-inline-end: 10px;
+    inset-inline-end: max(6px, calc(var(--collection-gutter) - 8px));
+}
+
+@media (max-width: 767.98px) {
+    .collection-carousel-wrap {
+        --collection-gutter: max(3.5rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    }
+
+    .collection-ctrl-prev {
+        inset-inline-start: 3px;
+    }
+
+    .collection-ctrl-next {
+        inset-inline-end: 3px;
+    }
 }
 
 [dir="rtl"] .collection-ctrl-prev .bi,
