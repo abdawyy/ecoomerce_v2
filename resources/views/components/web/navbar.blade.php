@@ -1,4 +1,4 @@
-<nav class="navbar navbar-expand-lg navbar-custom sticky-top">
+<nav class="navbar navbar-expand-lg navbar-custom fixed-top">
     <div class="container-fluid navbar-inner">
 
         <div class="navbar-start">
