@@ -1785,11 +1785,11 @@ a.checkout-step-link:hover .checkout-step-label {
     }
 
     .collection-ctrl-prev {
-        inset-inline-start: 3px;
+        inset-inline-start: 30px;
     }
 
     .collection-ctrl-next {
-        inset-inline-end: 3px;
+        inset-inline-end: 30px;
     }
 }
 
