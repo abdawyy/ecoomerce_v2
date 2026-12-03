@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CatalogFilterOption;
 use App\Models\Category;
+use App\Models\HomeBrandTile;
 use App\Models\HomeCard;
 use App\Models\Season;
 use App\Models\SiteSetting;
@@ -525,6 +526,40 @@ class BrandingService
         }
 
         return 'more';
+    }
+
+    /**
+     * Homepage Shop by Brand logos, in sort order.
+     *
+     * @return array<int, array{name: string, url: string, image: string}>
+     */
+    public function shopBrandTiles(): array
+    {
+        if (! Schema::hasTable('home_brand_tiles')) {
+            return [];
+        }
+
+        $tiles = HomeBrandTile::query()
+            ->with('type')
+            ->where('is_active', 1)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $items = [];
+        foreach ($tiles as $tile) {
+            if (! $tile->image_path || ! $tile->type || ! (int) $tile->type->is_active) {
+                continue;
+            }
+
+            $items[] = [
+                'name' => $tile->type->name,
+                'url' => route('product.List', ['type_id' => $tile->type_id]),
+                'image' => $this->assetUrl($tile->image_path),
+            ];
+        }
+
+        return $items;
     }
 
     public function assetUrl(?string $path): string

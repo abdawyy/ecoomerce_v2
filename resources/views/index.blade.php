@@ -295,6 +295,26 @@
     </div>
 </section>
 
+@php $shopBrandTiles = $branding->shopBrandTiles(); @endphp
+@if ($shopBrandTiles !== [])
+<section class="shop-brands" aria-labelledby="shop-brands-title" data-shop-brands>
+    <div class="container-fluid">
+        <div class="shop-brands-head">
+            <h2 id="shop-brands-title" class="shop-brands-title">{{ __('shop_brands.title') }}</h2>
+            <p class="shop-brands-lead">{{ __('shop_brands.subtitle') }}</p>
+        </div>
+        <div class="shop-brands-track">
+            @foreach ($shopBrandTiles as $tile)
+                <a class="shop-brand-card" href="{{ $tile['url'] }}">
+                    <img src="{{ $tile['image'] }}" alt="{{ $tile['name'] }}">
+                </a>
+            @endforeach
+        </div>
+        <div class="shop-brands-dots" hidden></div>
+    </div>
+</section>
+@endif
+
 @if ($products->isNotEmpty())
 <section id="newCollection" class="py-5">
     <div class="container">
@@ -347,5 +367,9 @@
     </div>
 </section>
 @endif
+
+@push('scripts')
+    <script src="{{ asset('assets/js/storefront-brands.js') }}?v={{ filemtime(public_path('assets/js/storefront-brands.js')) }}"></script>
+@endpush
 
 </x-web.layout>

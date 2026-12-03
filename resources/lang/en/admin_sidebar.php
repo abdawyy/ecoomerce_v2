@@ -31,6 +31,7 @@ return [
 
     'branding' => 'Branding & Media',
     'home_cards' => 'Home cards',
+    'shop_by_brand' => 'Shop by brand',
     'pages' => 'Pages',
     'order_list' => 'Order List',
     'user_list' => 'User List',
