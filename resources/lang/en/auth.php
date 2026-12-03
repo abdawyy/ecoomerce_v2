@@ -1,5 +1,7 @@
 <?php
 return [
+    'failed' => 'These credentials do not match our records.',
+    'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
     'login_title' => 'Login to your account',
     'login_description' => 'Access your account to view and manage orders.',
     'email' => 'Email',
@@ -13,7 +15,7 @@ return [
     'hide_password' => 'Hide password',
     'or_continue' => 'or',
 
-    'register_title' => 'Register an account | Hayah',
+    'register_title' => 'Register an account | True Label Egypt',
     'register_description' => 'Create a new account to enjoy personalized shopping experience.',
     'name' => 'Name',
 

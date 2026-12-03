@@ -6,16 +6,9 @@
     <div class="container-fluid">
         <div class="row pt-4">
             @php $isRtl = app()->getLocale() === 'ar'; @endphp
-            <div class="pagetitle">
-                <h1>{{ __('orders.title') }}</h1>
-                <nav>
-                    <ol class="breadcrumb d-flex {{ $isRtl ? 'text-end' : 'text-start' }}"
-                        dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
-                        <li class="breadcrumb-item"><a href="#">{{ __('orders.breadcrumb_main') }}</a></li>
-                        <li class="mx-2">-</li>
-                        <li class="breadcrumb-item active">{{ __('orders.breadcrumb_show') }}</li>
-                    </ol>
-                </nav>
+            <div class="pagetitle mb-3">
+                <h1 class="mb-1">{{ __('orders.title') }}</h1>
+                <x-admin.return-button :href="\App\Support\AdminListReturn::href('orders', 'order.list', $order->id)" />
             </div>
         </div>
 
@@ -132,11 +125,9 @@
                     <label for="status">{{ __('orders.change_status') }}</label>
                     @php $currentStatus = \App\Support\OrderStatus::normalize($order->status); @endphp
                     <select name="status" class="form-control">
-                        <option value="Pending" {{ $currentStatus === 'Pending' ? 'selected' : '' }}>Pending</option>
-                        <option value="Processing" {{ $currentStatus === 'Processing' ? 'selected' : '' }}>Processing
-                        </option>
-                        <option value="Completed" {{ $currentStatus === 'Completed' ? 'selected' : '' }}>Completed</option>
-                        <option value="Cancelled" {{ $currentStatus === 'Cancelled' ? 'selected' : '' }}>Cancelled</option>
+                        @foreach (\App\Support\OrderStatus::all() as $option)
+                            <option value="{{ $option }}" @selected($currentStatus === $option)>{{ $option }}</option>
+                        @endforeach
                     </select>
                 </div>
                 <button type="submit" class="btn btn-primary">{{ __('orders.update') }}</button>

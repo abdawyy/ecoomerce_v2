@@ -23,6 +23,7 @@
             <div class="col-6 col-md-3">
                 <h6 class="footer-heading">{{ __('web.footer_legal') }}</h6>
                 <a href="{{ route('legal') }}" class="footer-link">{{ __('web.terms_title') }}</a>
+                <a href="{{ route('legal') }}#returns" class="footer-link">{{ __('web.returns_title') }}</a>
                 <a href="{{ route('legal') }}#privacy" class="footer-link">{{ __('web.privacy_title') }}</a>
                 <a href="{{ route('legal') }}#cookies" class="footer-link">{{ __('web.footer_cookies') }}</a>
             </div>
@@ -31,13 +32,20 @@
                 @if ($branding->tagline())
                     <p class="small text-white-50 mb-3">{{ $branding->tagline() }}</p>
                 @endif
-                @if (count($branding->socialLinks()) > 0)
-                    <h6 class="footer-heading">{{ __('web.footer_social') }}</h6>
-                    <x-web.social-links class="d-flex gap-3 mb-3" />
+                @if ($branding->supportEmail())
+                    <a href="mailto:{{ $branding->supportEmail() }}" class="footer-link d-block">{{ $branding->supportEmail() }}</a>
                 @endif
-                <p class="mb-0 small text-white-50">{!! __('web.footer_rights') !!}</p>
+                @if ($branding->supportPhone())
+                    <a href="tel:{{ preg_replace('/\s+/', '', $branding->supportPhone()) }}" class="footer-link d-block">{{ $branding->supportPhone() }}</a>
+                @endif
+                <p class="mb-0 small text-white-50 mt-3">{!! __('web.footer_rights') !!}</p>
             </div>
         </div>
+        @if (count($branding->socialLinks()) > 0)
+            <div class="footer-social-bar">
+                <x-web.social-links class="footer-social-links" />
+            </div>
+        @endif
     </div>
 </footer>
 
@@ -62,7 +70,7 @@
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="{{ asset('assets/js/bootstrap.bundle.min.js') }}"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
-<script src="{{ asset('assets/js/main.js') }}"></script>
+<script src="{{ asset('assets/js/main.js') }}?v={{ filemtime(public_path('assets/js/main.js')) }}"></script>
 
 <script>
     $(document).ready(function() {

@@ -2,10 +2,15 @@
 
 namespace App\Services;
 
+use App\Models\CatalogFilterOption;
+use App\Models\Category;
+use App\Models\HomeCard;
+use App\Models\Season;
 use App\Models\SiteSetting;
+use App\Models\Type;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 
 class BrandingService
 {
@@ -51,6 +56,16 @@ class BrandingService
         return $this->homeCopy('hero_lead', 'web.brand_collection_desc');
     }
 
+    public function collectionTitle(): string
+    {
+        return $this->homeCopy('collection_title', 'web.new_collection');
+    }
+
+    public function collectionLead(): string
+    {
+        return $this->homeCopy('collection_lead', 'web.new_collection_desc');
+    }
+
     protected function homeCopy(string $field, string $fallbackKey): string
     {
         $column = $field.'_'.(app()->getLocale() === 'ar' ? 'ar' : 'en');
@@ -70,7 +85,9 @@ class BrandingService
 
     public function primaryColor(): string
     {
-        return $this->settings()->primary_color ?: config('branding.defaults.primary_color', '#0d6efd');
+        return $this->settings()->primary_color
+            ?: $this->settings()->accent_color
+            ?: config('branding.defaults.primary_color', '#0d6efd');
     }
 
     public function supportEmail(): ?string
@@ -175,8 +192,9 @@ class BrandingService
 
         foreach ($platforms as $platform => $meta) {
             $raw = trim((string) ($this->settings()->{"{$platform}_url"} ?? config("branding.defaults.{$platform}_url") ?? ''));
+            $hidden = (bool) ($this->settings()->{"{$platform}_hidden"} ?? false);
 
-            if ($raw === '') {
+            if ($raw === '' || $hidden) {
                 continue;
             }
 
@@ -315,57 +333,198 @@ class BrandingService
     }
 
     /**
-     * Two homepage category tiles: name, URL, and image from Branding & Media.
+     * Homepage cards: name, filter URL, and image.
      *
      * @return array<int, array{name: string, url: string, image: string}>
      */
     public function homeCategoryTiles(): array
     {
-        $settings = $this->settings();
+        if (! Schema::hasTable('home_cards')) {
+            return [];
+        }
 
-        return [
-            $this->homeCategoryTile(
-                $settings->home_category_1_id ?? null,
-                $settings->home_tile_1_title_en ?? null,
-                $settings->home_tile_1_title_ar ?? null,
-                $this->categoryImage1Url(),
-                __('web.top')
-            ),
-            $this->homeCategoryTile(
-                $settings->home_category_2_id ?? null,
-                $settings->home_tile_2_title_en ?? null,
-                $settings->home_tile_2_title_ar ?? null,
-                $this->categoryImage2Url(),
-                __('web.Long Sleeve')
-            ),
-        ];
+        return HomeCard::query()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->map(function (HomeCard $card) {
+                $image = $card->image_path ? $this->assetUrl($card->image_path) : '';
+                if ($image === '') {
+                    return null;
+                }
+
+                $locale = app()->getLocale();
+                $custom = trim((string) ($locale === 'ar'
+                    ? ($card->title_ar ?: $card->title_en)
+                    : ($card->title_en ?: $card->title_ar)));
+
+                return [
+                    'name' => $custom !== '' ? $custom : $this->homeCardFallbackName($card),
+                    'url' => $this->homeCardUrl($card),
+                    'image' => $image,
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    protected function homeCardUrl(HomeCard $card): string
+    {
+        $value = trim((string) $card->filter_value);
+        $key = match ($card->filter_type) {
+            'category' => 'category_id',
+            'type' => 'type_id',
+            'season' => 'season_id',
+            'color' => 'color',
+            'size' => 'size',
+            'price_band' => 'price_band',
+            'stock' => 'stock_status',
+            default => null,
+        };
+
+        if ($key === null || $value === '') {
+            return route('product.List');
+        }
+
+        return route('product.List', [$key => $value]);
+    }
+
+    protected function homeCardFallbackName(HomeCard $card): string
+    {
+        $value = trim((string) $card->filter_value);
+        $name = match ($card->filter_type) {
+            'category' => Category::query()->find($value)?->name,
+            'type' => Type::query()->find($value)?->name,
+            'season' => Schema::hasTable('seasons') ? Season::query()->find($value)?->name : null,
+            'color', 'size' => $value,
+            'price_band' => $this->priceBandLabel($value),
+            'stock' => $value === 'out_of_stock' ? __('web.out_of_stock') : __('web.in_stock'),
+            default => null,
+        };
+
+        $name = trim((string) $name);
+
+        return $name !== '' ? $name : __('home_cards.all_products');
+    }
+
+    protected function priceBandLabel(string $id): ?string
+    {
+        if ($id === '' || ! Schema::hasTable('catalog_filter_options')) {
+            return null;
+        }
+
+        $option = CatalogFilterOption::query()->find($id);
+        if (! $option) {
+            return null;
+        }
+
+        return app()->getLocale() === 'ar'
+            ? ($option->label_ar ?: $option->label_en)
+            : ($option->label_en ?: $option->label_ar);
+    }
+
+    public function departmentKey(?string $name): ?string
+    {
+        $name = strtolower(trim((string) $name));
+
+        if ($name === '') {
+            return null;
+        }
+
+        if (str_contains($name, 'women') || str_contains($name, 'woman') || str_contains($name, 'female')) {
+            return 'women';
+        }
+
+        if ($name === 'men' || $name === 'man' || str_contains($name, 'male')) {
+            return 'men';
+        }
+
+        return null;
+    }
+
+    public function departmentLabel(?string $name): ?string
+    {
+        $key = $this->departmentKey($name);
+
+        return $key ? __('web.nav_'.$key) : null;
     }
 
     /**
-     * @return array{name: string, url: string, image: string}
+     * Men and Women menus for the navbar, hero, and homepage cards.
+     *
+     * @return array<int, array{key: string, label: string, shop_label: string, url: string, image: string, columns: array<int, array{title: string, links: array<int, array{name: string, url: string}>}>}>
      */
-    protected function homeCategoryTile(
-        mixed $categoryId,
-        ?string $titleEn,
-        ?string $titleAr,
-        string $image,
-        string $fallbackName
-    ): array {
-        $category = $categoryId
-            ? \App\Models\Category::query()->find($categoryId)
-            : null;
+    public function departmentMenus(): array
+    {
+        $types = \App\Models\Type::query()->where('is_active', 1)->get();
+        $categories = \App\Models\Category::query()->where('is_active', 1)->orderBy('name')->get();
+        $categoryIdsByType = \App\Models\products::query()
+            ->sellable()
+            ->select('type_id', 'category_id')
+            ->distinct()
+            ->get()
+            ->groupBy('type_id')
+            ->map(fn ($rows) => $rows->pluck('category_id')->map(fn ($id) => (int) $id)->all());
 
-        $locale = app()->getLocale();
-        $custom = trim((string) ($locale === 'ar'
-            ? ($titleAr ?: $titleEn)
-            : ($titleEn ?: $titleAr)));
+        $menus = [];
+        foreach (['men' => $this->categoryImage1Url(), 'women' => $this->categoryImage2Url()] as $key => $image) {
+            $type = $types->first(fn ($item) => $this->departmentKey($item->name) === $key);
+            if (! $type) {
+                continue;
+            }
 
-        $name = $custom !== '' ? $custom : ($category?->name ?: $fallbackName);
-        $url = $category
-            ? route('product.List', ['id' => $category->id])
-            : route('product.List');
+            $allowed = $categoryIdsByType->get($type->id, []);
+            $links = $categories
+                ->filter(fn ($category) => in_array((int) $category->id, $allowed, true))
+                ->map(fn ($category) => [
+                    'name' => $category->name,
+                    'url' => route('product.List', ['id' => $category->id, 'type_id' => $type->id]),
+                    'group' => $this->categoryMenuGroup($category->name),
+                ]);
 
-        return compact('name', 'url', 'image');
+            $columns = [];
+            foreach ([
+                'nightwear' => __('web.mega_nightwear'),
+                'pajamas' => __('web.mega_pajamas'),
+                'more' => __('web.mega_more'),
+            ] as $group => $title) {
+                $groupLinks = $links->where('group', $group)->map(fn ($link) => [
+                    'name' => $link['name'],
+                    'url' => $link['url'],
+                ])->values()->all();
+
+                if ($groupLinks !== []) {
+                    $columns[] = ['title' => $title, 'links' => $groupLinks];
+                }
+            }
+
+            $menus[] = [
+                'key' => $key,
+                'label' => __('web.nav_'.$key),
+                'shop_label' => __('web.shop_'.$key.'_collection'),
+                'url' => route('product.List', ['type_id' => $type->id]),
+                'image' => $image,
+                'columns' => $columns,
+            ];
+        }
+
+        return $menus;
+    }
+
+    protected function categoryMenuGroup(string $name): string
+    {
+        $name = strtolower($name);
+
+        if (str_contains($name, 'night') || str_contains($name, 'gown')) {
+            return 'nightwear';
+        }
+
+        if (str_contains($name, 'pajama') || str_contains($name, 'pajma') || str_contains($name, 'capri')) {
+            return 'pajamas';
+        }
+
+        return 'more';
     }
 
     public function assetUrl(?string $path): string
@@ -397,26 +556,16 @@ class BrandingService
             return file_exists($full) ? $full : null;
         }
 
-        $full = public_path('storage/'.$path);
-
-        return file_exists($full) ? $full : null;
+        return app(PublicUpload::class)->locate($path);
     }
 
     public function uploadFile(UploadedFile $file, string $field): string
     {
         $directory = config('branding.storage_directory', 'branding');
-        $extension = $file->getClientOriginalExtension();
-        $fileName = $field.'_'.time().'.'.$extension;
-        $relativePath = $directory.'/'.$fileName;
-        $targetDir = public_path('storage/'.$directory);
+        $extension = strtolower((string) ($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg'));
+        $extension = preg_replace('/[^a-z0-9]/', '', $extension) ?: 'jpg';
 
-        if (! is_dir($targetDir)) {
-            mkdir($targetDir, 0775, true);
-        }
-
-        $file->move($targetDir, $fileName);
-
-        return $relativePath;
+        return app(PublicUpload::class)->store($file, $directory, $field.'_'.time().'.'.$extension);
     }
 
     public function deleteStoredFile(?string $path): void
@@ -425,10 +574,7 @@ class BrandingService
             return;
         }
 
-        $full = public_path('storage/'.$path);
-        if (file_exists($full)) {
-            File::delete($full);
-        }
+        app(PublicUpload::class)->delete($path);
     }
 
     protected function versionQuery(): string

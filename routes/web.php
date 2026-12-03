@@ -17,9 +17,14 @@ use App\Http\Controllers\SiteSettingsController;
 use App\Http\Controllers\SiteSeoController;
 use App\Http\Controllers\SeoPublicController;
 use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\GuideController;
 use App\Http\Controllers\AdminGuideController;
+use App\Http\Controllers\AdminCatalogFilterController;
+use App\Http\Controllers\HomeCardController;
+use App\Http\Controllers\AdminNotificationController;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\StorageFileController;
 
 /*
 |--------------------------------------------------------------------------
@@ -31,6 +36,10 @@ use App\Http\Controllers\AccountController;
 | be assigned to the "web" middleware group. Make something great!
 |
 */
+Route::get('/storage/{path}', [StorageFileController::class, 'show'])
+    ->where('path', '.*')
+    ->name('storage.fallback');
+
 Route::get('/legal', function () {
     return view('legal');
 })->name('legal');
@@ -68,6 +77,13 @@ Route::get('p/{slug}', [ProductController::class, 'productBySlug'])->name('produ
 Route::get('/sitemap.xml', [SeoPublicController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SeoPublicController::class, 'robots'])->name('robots');
 Route::match(['get', 'post'], 'product/list/category/{id?}', [ProductController::class, 'productWebList'])->name('product.List');
+Route::post('/analytics/presence', [AnalyticsController::class, 'pingPresence'])
+    ->middleware('throttle:30,1')
+    ->name('analytics.presence');
+Route::post('/analytics/presence/leave', [AnalyticsController::class, 'leavePresence'])
+    ->middleware('throttle:30,1')
+    ->name('analytics.presence.leave');
+
 Route::get('/guides', [GuideController::class, 'index'])->name('guides.index');
 Route::get('/guides/{slug}/download', [GuideController::class, 'download'])->name('guides.download');
 
@@ -87,12 +103,19 @@ Route::middleware(['admin'])->group(function () {
 
     Route::get('admin/dashboard', [AdminController::class, 'index'])->name('admin.dashboard');
     Route::get('admin/dashboard/stats', [AdminController::class, 'dashboardStats'])->name('admin.dashboard.stats');
+    Route::get('admin/notifications/counts', [AdminNotificationController::class, 'counts'])->name('admin.notifications.counts');
+    Route::get('admin/notifications/feed', [AdminNotificationController::class, 'feed'])->name('admin.notifications.feed');
     Route::get('admin/list', [AdminController::class, 'list'])->name('admin.list');
+    Route::get('admin/create', [AdminController::class, 'create'])->name('admin.create');
+    Route::post('admin/create', [AdminController::class, 'create'])->middleware('throttle:10,1');
+    Route::match(['get', 'post'], 'admin/edit/{id}', [AdminController::class, 'edit'])->name('admin.edit');
     Route::post('admin/list/delete/{id}', [AdminController::class, 'delete'])->name('admin.delete');
     Route::post('/admin/logout', [AdminController::class, 'logout'])->name('admin.logout');
 
     Route::get('admin/settings/branding', [SiteSettingsController::class, 'edit'])->name('admin.settings.branding');
     Route::post('admin/settings/branding', [SiteSettingsController::class, 'update'])->name('admin.settings.branding.update');
+    Route::get('admin/home-cards', [HomeCardController::class, 'edit'])->name('admin.homeCards.edit');
+    Route::post('admin/home-cards', [HomeCardController::class, 'update'])->name('admin.homeCards.update');
     Route::get('admin/settings/pdf-preview', [SiteSettingsController::class, 'pdfPreview'])->name('admin.settings.pdf.preview');
 
     Route::get('admin/guides/list', [AdminGuideController::class, 'list'])->name('guides.admin.list');
@@ -103,6 +126,8 @@ Route::middleware(['admin'])->group(function () {
     Route::match(['get', 'post'], 'admin/guides/edit/{id?}', [AdminGuideController::class, 'edit'])->name('guides.admin.edit');
     Route::post('admin/guides/delete/{id}', [AdminGuideController::class, 'delete'])->name('guides.admin.delete');
     Route::post('admin/guides/status/{id}', [AdminGuideController::class, 'toggleStatus'])->name('guides.admin.toggleStatus');
+    Route::get('admin/catalog-filters', [AdminCatalogFilterController::class, 'edit'])->name('admin.catalogFilters.edit');
+    Route::post('admin/catalog-filters', [AdminCatalogFilterController::class, 'update'])->name('admin.catalogFilters.update');
     Route::get('admin/settings/seo', [SiteSeoController::class, 'edit'])->name('admin.settings.seo');
     Route::post('admin/settings/seo', [SiteSeoController::class, 'update'])->name('admin.settings.seo.update');
 
@@ -141,6 +166,7 @@ Route::middleware(['admin'])->group(function () {
     Route::post('admin/products/image/delete/{id}', [ProductController::class, 'deleteImage'])->name('image.delete');
     Route::post('/admin/products/status/{id}', [ProductController::class, 'toggleUserStatus'])->name('admin.products.toggleStatus');
     Route::post('/admin/products/toggleHighestStatus/{id}', [ProductController::class, 'toggleHighestStatus'])->name('admin.products.toggleHighestStatus');
+    Route::post('/admin/products/clearHighest', [ProductController::class, 'clearHighest'])->name('admin.products.clearHighest');
 
     // cities routes
     Route::match(['get', 'post'], 'admin/cities/edit/{id?}', [CitiesController::class, 'edit'])->name('cities.edit');
@@ -164,6 +190,7 @@ Route::middleware(['admin'])->group(function () {
 
 
     Route::get('/admin/contact/list', [ContactController::class, 'list'])->name('admin.contact.list');
+    Route::get('/admin/contact/{id}', [ContactController::class, 'open'])->whereNumber('id')->name('admin.contact.show');
 
     Route::get('/admin/reviews/{productId}', [ReviewController::class, 'list'])->name('admin.reviews.byProduct');
     Route::post('/admin/reviews/status/{id}', [ReviewController::class, 'toggleUserStatus'])->name('admin.reviews.toggleStatus');
@@ -211,6 +238,7 @@ Route::delete('/cart/{id}', [CartController::class, 'delete'])->middleware('auth
 Route::get('/checkout/address', [CheckoutController::class, 'index'])->name('checkout.index');
 Route::post('/checkout/order', [CheckoutController::class, 'order'])->middleware('throttle:10,1')->name('checkout.order');
 Route::post('/checkout/receipt/{order}/notify', [CheckoutController::class, 'notifyReceipt'])->middleware('throttle:12,1')->name('checkout.receipt.notify');
+Route::get('/checkout/receipt/{order}/invoice/{expires}/{hmac}', [CheckoutController::class, 'receiptInvoice'])->name('checkout.receipt.invoice.signed');
 Route::get('/checkout/receipt/{order}/invoice', [CheckoutController::class, 'receiptInvoice'])->name('checkout.receipt.invoice');
 Route::get('/checkout/receipt/{order}', [CheckoutController::class, 'receipt'])->name('checkout.receipt');
 Route::post('/cart/guest/{key}', [CartController::class, 'deleteGuest'])->name('cart.guest.delete');
@@ -220,6 +248,10 @@ Route::middleware(['auth', 'active.user'])->group(function () {
     Route::redirect('/dashboard', '/account');
     Route::redirect('/user/profile', '/account/profile');
 });
+
+Route::post('/favorites/{product}', [FavoriteController::class, 'toggle'])
+    ->middleware(['auth', 'active.user'])
+    ->name('favorites.toggle');
 
 Route::middleware(['auth', 'active.user'])->prefix('account')->name('account.')->group(function () {
     Route::get('/', [AccountController::class, 'dashboard'])->name('dashboard');
@@ -235,6 +267,7 @@ Route::middleware(['auth', 'active.user'])->prefix('account')->name('account.')-
     Route::put('/profile', [AccountController::class, 'updateProfile'])->name('profile.update');
     Route::put('/profile/password', [AccountController::class, 'updatePassword'])->name('profile.password');
     Route::get('/reviews', [AccountController::class, 'reviews'])->name('reviews');
+    Route::get('/favorites', [AccountController::class, 'favorites'])->name('favorites');
 });
 
 

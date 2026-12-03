@@ -78,12 +78,10 @@ trait CreatesStorefrontCatalog
 
     protected function makeAddress(User $user, array $overrides = []): addresses
     {
-        $cityId = $overrides['city'] ?? $this->makeCity()->id;
-
         return addresses::create(array_merge([
             'user_id' => $user->id,
             'address_line1' => 'Old street 1',
-            'city' => (string) $cityId,
+            'city' => (string) ($overrides['city'] ?? $this->makeCity()->id),
             'country' => 'Egypt',
             'phone_number' => '01000000000',
         ], $overrides));

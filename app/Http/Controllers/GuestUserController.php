@@ -9,10 +9,13 @@ use Illuminate\Http\Request;
 
 class GuestUserController extends Controller
 {
+    use \App\Traits\Apptraits;
+
     public $url = '/admin/guest';
 
     public function list(Request $request)
     {
+        $this->rememberAdminListUrl('guests');
         $query = GuestUser::query()
             ->withCount('orders')
             ->withMax('orders as last_order_at', 'created_at');
@@ -42,7 +45,7 @@ class GuestUserController extends Controller
         $guest = GuestUser::find($id);
 
         if (! $guest) {
-            return redirect()->back()->with('error', 'guest not found');
+            return redirect()->back()->with('error', __('admin.guest_not_found'));
         }
 
         $profile = $profiles->fromGuest($guest);

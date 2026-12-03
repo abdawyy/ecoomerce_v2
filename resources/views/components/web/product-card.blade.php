@@ -5,8 +5,9 @@
 ])
 
 @php
-    $image = $product->productImages?->isNotEmpty()
-        ? asset('storage/' . $product->productImages->first()->images)
+    $imagePath = $product->productImages?->first()?->images;
+    $image = $branding->filesystemPath($imagePath)
+        ? $branding->assetUrl($imagePath)
         : $branding->placeholderProductUrl();
     $salePrice = $product->sale
         ? $product->price - ($product->price * $product->sale / 100)
@@ -26,8 +27,8 @@
             <div class="sale-badge">-{{ $product->sale }}%</div>
         @endif
 
-        <a href="{{ $productUrl }}">
-            <img src="{{ $image }}" class="{{ $imageClass }}" alt="{{ $product->name }}">
+        <a href="{{ $productUrl }}" class="product-card-image-link">
+            <img src="{{ $image }}" class="{{ $imageClass }}" alt="{{ $product->name }}" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">
         </a>
 
         @if ($showCartOverlay)
@@ -35,6 +36,20 @@
                 <i class="bi bi-bag-plus-fill"></i>
             </a>
         @endif
+
+        @php $isFavorite = collect($favoriteProductIds ?? [])->contains($product->id); @endphp
+        @auth
+            <form action="{{ route('favorites.toggle', $product) }}" method="POST" class="product-fav-form" data-no-debounce="1">
+                @csrf
+                <button type="submit" class="product-fav-btn {{ $isFavorite ? 'is-active' : '' }}" data-product-id="{{ $product->id }}" aria-label="{{ $isFavorite ? __('web.remove_from_favorites') : __('web.add_to_favorites') }}">
+                    <i class="bi {{ $isFavorite ? 'bi-heart-fill' : 'bi-heart' }}"></i>
+                </button>
+            </form>
+        @else
+            <a href="{{ route('login') }}" class="product-fav-btn" aria-label="{{ __('web.add_to_favorites') }}">
+                <i class="bi bi-heart"></i>
+            </a>
+        @endauth
     </div>
 
     <div class="pt-3 product-card-meta">
@@ -43,7 +58,7 @@
         </h6>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             @if ($salePrice !== null)
-                <span class="fw-bold text-danger">{{ number_format($salePrice, 2) }} LE</span>
+                <span class="price-current">{{ number_format($salePrice, 2) }} LE</span>
                 <span class="text-muted text-decoration-line-through small">{{ number_format($product->price, 2) }}</span>
             @else
                 <span class="fw-bold">{{ number_format($product->price, 2) }} LE</span>

@@ -21,7 +21,11 @@ class OrderConfirmationMail extends Mailable
 
     public function build()
     {
-        return $this->subject('Order Confirmation — Hayah')
-            ->view('email.order-confirmation');
+        $siteName = app(\App\Services\BrandingService::class)->siteName();
+
+        return $this->subject(__('email.order_subject', [
+            'id' => $this->order->id,
+            'site' => $siteName,
+        ]))->view('email.order-confirmation');
     }
 }

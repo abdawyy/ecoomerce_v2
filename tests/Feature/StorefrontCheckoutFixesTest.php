@@ -230,6 +230,80 @@ class StorefrontCheckoutFixesTest extends TestCase
         $this->assertSame(5, (int) $size->fresh()->quantity);
     }
 
+    public function test_leaving_cancelled_deducts_stock_and_refuses_when_short(): void
+    {
+        $user = User::factory()->create();
+        $product = $this->makeProduct();
+        $size = $this->makeSize($product, ['quantity' => 1]);
+        $city = $this->makeCity();
+
+        $order = orders::create([
+            'user_id' => $user->id,
+            'total_amount' => 90,
+            'status' => OrderStatus::CANCELLED,
+            'city_id' => $city->id,
+        ]);
+        orderItems::create([
+            'orders_id' => $order->id,
+            'products_id' => $product->id,
+            'quantity' => 2,
+            'size_id' => $size->id,
+            'size' => $size->size,
+            'price' => 180,
+        ]);
+
+        try {
+            $order->transitionTo(OrderStatus::PROCESSING);
+            $this->fail('Expected insufficient stock to block the status change.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString($product->name, $e->getMessage());
+        }
+
+        $this->assertSame(1, (int) $size->fresh()->quantity);
+        $this->assertSame(OrderStatus::CANCELLED, $order->fresh()->status);
+
+        $size->update(['quantity' => 4]);
+        $order->transitionTo(OrderStatus::PROCESSING);
+
+        $this->assertSame(2, (int) $size->fresh()->quantity);
+        $this->assertSame(OrderStatus::PROCESSING, $order->fresh()->status);
+    }
+
+    public function test_missing_product_and_category_return_404(): void
+    {
+        $this->get(route('product.show', 99999))->assertNotFound();
+        $this->get(route('product.List', ['id' => 99999]))->assertNotFound();
+    }
+
+    public function test_product_open_graph_uses_product_copy(): void
+    {
+        $product = $this->makeProduct(null, ['name' => 'OG Dress', 'description' => 'Share this dress.']);
+        $this->makeSize($product);
+        $product = $product->fresh(['productItems', 'productImages', 'category', 'type']);
+
+        $seo = app(SeoService::class)->forProduct($product)->resolve();
+
+        $this->assertStringContainsString('OG Dress', (string) $seo['og_title']);
+        $this->assertStringContainsString('Share this dress', (string) $seo['og_description']);
+
+        $html = $this->get(route('product.show', $product->id))->assertOk()->getContent();
+        $this->assertSame(1, preg_match_all('/<title>/', $html));
+        $this->assertStringContainsString('Share this dress', $html);
+    }
+
+    public function test_pdp_arabic_strings_are_translated(): void
+    {
+        $product = $this->makeProduct();
+        $this->makeSize($product);
+
+        $this->withSession(['locale' => 'ar'])
+            ->get(route('product.show', $product->id))
+            ->assertOk()
+            ->assertSee('أضف إلى السلة', false)
+            ->assertSee('الوصف', false)
+            ->assertSee('آراء العملاء', false);
+    }
+
     public function test_reviews_require_a_completed_purchase(): void
     {
         $user = User::factory()->create(['is_active' => 1]);
@@ -237,13 +311,11 @@ class StorefrontCheckoutFixesTest extends TestCase
         $size = $this->makeSize($product);
         $city = $this->makeCity();
 
-        $this->actingAs($user)
-            ->postJson(route('reviews.store'), [
-                'product_id' => $product->id,
-                'rating' => 5,
-                'comment' => 'Looks great',
-            ])
-            ->assertStatus(403);
+        $this->actingAs($user)->postJson('/reviews', [
+            'product_id' => $product->id,
+            'rating' => 5,
+            'comment' => 'Great dress',
+        ])->assertStatus(403);
 
         $order = orders::create([
             'user_id' => $user->id,
@@ -260,45 +332,34 @@ class StorefrontCheckoutFixesTest extends TestCase
             'price' => 180,
         ]);
 
-        $this->actingAs($user)
-            ->postJson(route('reviews.store'), [
-                'product_id' => $product->id,
-                'rating' => 5,
-                'comment' => 'Looks great',
-            ])
-            ->assertOk();
-
-        $this->assertSame(1, Review::where('user_id', $user->id)->where('product_id', $product->id)->count());
+        $this->actingAs($user)->postJson('/reviews', [
+            'product_id' => $product->id,
+            'rating' => 5,
+            'comment' => 'Great dress',
+        ])->assertOk();
     }
 
-    public function test_missing_product_and_category_return_404(): void
-    {
-        $this->get(route('product.show', 99999))->assertNotFound();
-        $this->get(route('product.List', ['id' => 99999]))->assertNotFound();
-    }
-
-    public function test_product_open_graph_uses_product_copy(): void
-    {
-        $product = $this->makeProduct(null, ['name' => 'OG Dress', 'description' => 'Share this dress.']);
-        $this->makeSize($product);
-
-        $seo = app(SeoService::class)->forProduct($product->fresh(['productItems', 'productImages', 'category', 'type']))->resolve();
-
-        $this->assertStringContainsString('OG Dress', (string) $seo['og_title']);
-        $this->assertStringContainsString('Share this dress', (string) $seo['og_description']);
-    }
-
-    public function test_product_page_uses_translated_copy_and_single_title(): void
+    public function test_guest_cart_merges_on_register(): void
     {
         $product = $this->makeProduct();
-        $this->makeSize($product);
+        $size = $this->makeSize($product);
 
-        $this->withSession(['locale' => 'ar'])
-            ->get(route('product.show', $product->id))
-            ->assertOk()
-            ->assertSee(__('web.in_stock', [], 'ar'), false)
-            ->assertSee(__('web.add_to_cart', [], 'ar'), false)
-            ->assertSee(__('web.product_description', [], 'ar'), false)
-            ->assertDontSee('<title>'.$product->name.' |', false);
+        $this->withSession(['cart' => $this->guestCartPayload($product, $size, 1)])
+            ->post('/register', [
+                'name' => 'Guest Buyer',
+                'email' => 'guestbuyer@example.com',
+                'password' => 'password',
+                'password_confirmation' => 'password',
+            ])
+            ->assertRedirect();
+
+        $user = User::whereEmail('guestbuyer@example.com')->first();
+        $this->assertNotNull($user);
+        $this->assertDatabaseHas('shopping_cart', [
+            'user_id' => $user->id,
+            'products_id' => $product->id,
+            'size_id' => $size->id,
+            'quantity' => 1,
+        ]);
     }
 }

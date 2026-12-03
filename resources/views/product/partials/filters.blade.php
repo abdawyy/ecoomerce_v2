@@ -1,171 +1,114 @@
 @php
+    $mode = $mode ?? 'stack';
     $idPrefix = $idPrefix ?? 'd';
-    $linkDismiss = !empty($linkDismiss);
-    $dismissAttr = $linkDismiss ? ' data-bs-dismiss="offcanvas"' : '';
-
-    $open = [
-        'category' => (bool) $id,
-        'price' => request()->filled('min_price') || request()->filled('max_price'),
-        'type' => request()->filled('type_id'),
-        'color' => request()->filled('color'),
-        'size' => request()->filled('size'),
-        'stock' => request()->filled('stock_status'),
+    $groups = $filterBar['groups'] ?? [];
+    $selectedValues = [
+        'category_id' => collect((array) request('category_id'))
+            ->filter(fn ($value) => is_scalar($value) && trim((string) $value) !== '')
+            ->map(fn ($value) => (string) $value)
+            ->values()
+            ->all(),
+        'type_id' => collect((array) request('type_id'))
+            ->filter(fn ($value) => is_scalar($value) && trim((string) $value) !== '')
+            ->map(fn ($value) => (string) $value)
+            ->values()
+            ->all(),
+        'color' => collect((array) request('color'))
+            ->filter(fn ($value) => is_scalar($value) && trim((string) $value) !== '')
+            ->map(fn ($value) => (string) $value)
+            ->values()
+            ->all(),
+        'size' => collect((array) request('size'))
+            ->filter(fn ($value) => is_scalar($value) && trim((string) $value) !== '')
+            ->map(fn ($value) => (string) $value)
+            ->values()
+            ->all(),
+        'price_band' => collect((array) request('price_band'))
+            ->filter(fn ($value) => is_scalar($value) && trim((string) $value) !== '')
+            ->map(fn ($value) => (string) $value)
+            ->values()
+            ->all(),
+        'stock_status' => collect((array) request('stock_status'))
+            ->filter(fn ($value) => is_scalar($value) && trim((string) $value) !== '')
+            ->map(fn ($value) => (string) $value)
+            ->values()
+            ->all(),
     ];
+    if ($selectedValues['category_id'] === [] && ! request()->has('category_id') && ! empty($id)) {
+        $selectedValues['category_id'] = [(string) $id];
+    }
 @endphp
 
-{{-- Categories --}}
-<div class="filter-section">
-    <button class="filter-section-toggle" type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#{{ $idPrefix }}-filter-category"
-            aria-expanded="{{ $open['category'] ? 'true' : 'false' }}"
-            aria-controls="{{ $idPrefix }}-filter-category">
-        <span>{{ __('web.category') }}</span>
-        <i class="bi bi-chevron-down" aria-hidden="true"></i>
-    </button>
-    <div class="collapse {{ $open['category'] ? 'show' : '' }}" id="{{ $idPrefix }}-filter-category">
-        <nav class="nav flex-column nav-pills">
-            <a href="{{ route('product.List') }}"
-               class="nav-link {{ !$id ? 'active' : '' }}"{!! $dismissAttr !!}>
-                {{ __('web.all_products') }}
-            </a>
-            @foreach ($categories as $category)
-                <a href="{{ route('product.List', ['id' => $category->id]) }}"
-                   class="nav-link {{ $id == $category->id ? 'active' : '' }}"{!! $dismissAttr !!}>
-                    {{ $category->name }}
-                </a>
-            @endforeach
-        </nav>
-    </div>
-</div>
+@foreach ($groups as $group)
+    @php
+        $menuId = $idPrefix.'-filter-'.$group['key'];
+        $field = match (true) {
+            ($group['kind'] ?? '') === 'price_bands' => 'price_band',
+            ($group['kind'] ?? '') === 'stock' => 'stock_status',
+            $group['key'] === 'category' => 'category_id',
+            $group['key'] === 'type' => 'type_id',
+            default => $group['key'],
+        };
+        $choiceList = ($group['kind'] ?? '') === 'stock'
+            ? [
+                ['value' => 'in_stock', 'label' => __('web.in_stock')],
+                ['value' => 'out_of_stock', 'label' => __('web.out_of_stock')],
+            ]
+            : ($group['choices'] ?? []);
+        $chosenValue = $selectedValues[$field][0] ?? null;
+        $chosen = $chosenValue === null
+            ? null
+            : collect($choiceList)->first(fn ($choice) => (string) $choice['value'] === (string) $chosenValue);
+        $buttonLabel = is_array($chosen) ? $chosen['label'] : __('catalog_filters.groups.'.$group['key']);
+        $active = match ($group['key']) {
+            'category' => $selectedValues['category_id'] !== [],
+            'price' => $group['kind'] === 'price_bands'
+                ? $selectedValues['price_band'] !== []
+                : (request()->filled('min_price') || request()->filled('max_price')),
+            'type' => $selectedValues['type_id'] !== [],
+            'color' => $selectedValues['color'] !== [],
+            'size' => $selectedValues['size'] !== [],
+            'stock' => $selectedValues['stock_status'] !== [],
+            'on_sale' => (bool) ($onSale ?? false),
+            default => false,
+        };
+    @endphp
 
-{{-- Price --}}
-<div class="filter-section">
-    <button class="filter-section-toggle" type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#{{ $idPrefix }}-filter-price"
-            aria-expanded="{{ $open['price'] ? 'true' : 'false' }}"
-            aria-controls="{{ $idPrefix }}-filter-price">
-        <span>{{ __('web.price') }}</span>
-        <i class="bi bi-chevron-down" aria-hidden="true"></i>
-    </button>
-    <div class="collapse {{ $open['price'] ? 'show' : '' }}" id="{{ $idPrefix }}-filter-price">
-        <div class="price-inputs">
-            <input type="number" name="min_price" placeholder="{{ __('web.min_price') }}" value="{{ request('min_price') }}" min="0">
-            <span class="price-separator">-</span>
-            <input type="number" name="max_price" placeholder="{{ __('web.max_price') }}" value="{{ request('max_price') }}" min="0" max="{{ $maxProductPrice }}">
-        </div>
-    </div>
-</div>
+    @if ($mode === 'bar' && $group['key'] === 'on_sale')
+        <label class="plp-filter-check {{ $active ? 'is-active' : '' }}">
+            <input type="checkbox" name="on_sale" value="1" @checked($active)>
+            <span>{{ __('web.on_sale') }}</span>
+        </label>
+        @continue
+    @endif
 
-{{-- Type --}}
-@if ((is_array($types) && count($types)) || (is_object($types) && $types->count()))
-<div class="filter-section">
-    <button class="filter-section-toggle" type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#{{ $idPrefix }}-filter-type"
-            aria-expanded="{{ $open['type'] ? 'true' : 'false' }}"
-            aria-controls="{{ $idPrefix }}-filter-type">
-        <span>{{ __('products.type') }}</span>
-        <i class="bi bi-chevron-down" aria-hidden="true"></i>
-    </button>
-    <div class="collapse {{ $open['type'] ? 'show' : '' }}" id="{{ $idPrefix }}-filter-type">
-        @foreach ($types as $type)
-            <div class="form-check">
-                <input class="form-check-input" type="radio" name="type_id" value="{{ $type->id }}"
-                       id="{{ $idPrefix }}-type-{{ $type->id }}" {{ request('type_id') == $type->id ? 'checked' : '' }}>
-                <label class="form-check-label" for="{{ $idPrefix }}-type-{{ $type->id }}">
-                    {{ $type->name }}
-                </label>
+    @if ($mode === 'bar')
+        <div class="dropdown">
+            <button class="plp-filter-btn dropdown-toggle {{ $active ? 'is-active' : '' }}" type="button"
+                    data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                <span class="plp-filter-btn-label">{{ $buttonLabel }}</span>
+            </button>
+            <div class="dropdown-menu plp-filter-menu">
+                @include('product.partials.filter-options', ['group' => $group, 'idPrefix' => $idPrefix, 'selectedValues' => $selectedValues])
             </div>
-        @endforeach
-    </div>
-</div>
-@endif
-
-{{-- Color --}}
-@if ((is_array($colors) && count($colors)) || (is_object($colors) && $colors->count()))
-<div class="filter-section">
-    <button class="filter-section-toggle" type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#{{ $idPrefix }}-filter-color"
-            aria-expanded="{{ $open['color'] ? 'true' : 'false' }}"
-            aria-controls="{{ $idPrefix }}-filter-color">
-        <span>{{ __('web.color') }}</span>
-        <i class="bi bi-chevron-down" aria-hidden="true"></i>
-    </button>
-    <div class="collapse {{ $open['color'] ? 'show' : '' }}" id="{{ $idPrefix }}-filter-color">
-        @foreach ($colors as $c)
-            <div class="form-check">
-                <input class="form-check-input" type="radio" name="color" value="{{ $c }}"
-                       id="{{ $idPrefix }}-color-{{ $c }}" {{ request('color') == $c ? 'checked' : '' }}>
-                <label class="form-check-label" for="{{ $idPrefix }}-color-{{ $c }}">
-                    {{ $c }}
-                </label>
-            </div>
-        @endforeach
-    </div>
-</div>
-@endif
-
-{{-- Size --}}
-@if ((is_array($sizes) && count($sizes)) || (is_object($sizes) && $sizes->count()))
-<div class="filter-section">
-    <button class="filter-section-toggle" type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#{{ $idPrefix }}-filter-size"
-            aria-expanded="{{ $open['size'] ? 'true' : 'false' }}"
-            aria-controls="{{ $idPrefix }}-filter-size">
-        <span>{{ __('web.size') }}</span>
-        <i class="bi bi-chevron-down" aria-hidden="true"></i>
-    </button>
-    <div class="collapse {{ $open['size'] ? 'show' : '' }}" id="{{ $idPrefix }}-filter-size">
-        @foreach ($sizes as $s)
-            <div class="form-check">
-                <input class="form-check-input" type="radio" name="size" value="{{ $s }}"
-                       id="{{ $idPrefix }}-size-{{ $s }}" {{ request('size') == $s ? 'checked' : '' }}>
-                <label class="form-check-label" for="{{ $idPrefix }}-size-{{ $s }}">
-                    {{ $s }}
-                </label>
-            </div>
-        @endforeach
-    </div>
-</div>
-@endif
-
-{{-- Stock --}}
-<div class="filter-section">
-    <button class="filter-section-toggle" type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#{{ $idPrefix }}-filter-stock"
-            aria-expanded="{{ $open['stock'] ? 'true' : 'false' }}"
-            aria-controls="{{ $idPrefix }}-filter-stock">
-        <span>{{ __('web.stock') }}</span>
-        <i class="bi bi-chevron-down" aria-hidden="true"></i>
-    </button>
-    <div class="collapse {{ $open['stock'] ? 'show' : '' }}" id="{{ $idPrefix }}-filter-stock">
-        <div class="form-check">
-            <input class="form-check-input" type="radio" name="stock_status" value="in_stock"
-                   id="{{ $idPrefix }}-in-stock" {{ request('stock_status') == 'in_stock' ? 'checked' : '' }}>
-            <label class="form-check-label" for="{{ $idPrefix }}-in-stock">
-                {{ __('web.in_stock') }}
-            </label>
         </div>
-        <div class="form-check">
-            <input class="form-check-input" type="radio" name="stock_status" value="out_of_stock"
-                   id="{{ $idPrefix }}-out-stock" {{ request('stock_status') == 'out_of_stock' ? 'checked' : '' }}>
-            <label class="form-check-label" for="{{ $idPrefix }}-out-stock">
-                {{ __('web.out_of_stock') }}
-            </label>
+    @else
+        <div class="filter-section">
+            @if ($group['key'] === 'on_sale')
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="on_sale" value="1" id="{{ $idPrefix }}-on-sale" @checked($active)>
+                    <label class="form-check-label" for="{{ $idPrefix }}-on-sale">{{ __('web.on_sale') }}</label>
+                </div>
+            @else
+                <button class="filter-section-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#{{ $menuId }}"
+                        aria-expanded="{{ $active ? 'true' : 'false' }}">
+                    <span class="filter-chosen-label">{{ $buttonLabel }}</span>
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                </button>
+                <div class="collapse {{ $active ? 'show' : '' }}" id="{{ $menuId }}">
+                    @include('product.partials.filter-options', ['group' => $group, 'idPrefix' => $idPrefix, 'selectedValues' => $selectedValues])
+                </div>
+            @endif
         </div>
-    </div>
-</div>
-
-{{-- On sale stays visible --}}
-<div class="filter-section">
-    <div class="form-check">
-        <input class="form-check-input" type="checkbox" name="on_sale" value="1" id="{{ $idPrefix }}-on-sale"
-               {{ ($onSale ?? false) ? 'checked' : '' }}>
-        <label class="form-check-label" for="{{ $idPrefix }}-on-sale">{{ __('web.on_sale') }}</label>
-    </div>
-</div>
+    @endif
+@endforeach

@@ -13,6 +13,7 @@
 
 <head>
     <meta charset="UTF-8">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="canonical" href="{{ url('/') }}">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -36,7 +37,7 @@
     <link rel="stylesheet" href="{{ asset('admin/assets/css/admin-theme.css') }}?v={{ filemtime(public_path('admin/assets/css/admin-theme.css')) }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
     @if ($branding->faviconUrl())
-        <link rel="icon" href="{{ $branding->faviconUrl() }}" type="image/x-icon">
+        <link rel="icon" href="{{ $branding->faviconUrl() }}" type="image/png">
     @endif
     <title>{{ $branding->siteName() }} — Admin</title>
 </head>

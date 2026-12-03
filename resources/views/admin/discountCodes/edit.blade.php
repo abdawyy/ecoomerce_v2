@@ -9,17 +9,9 @@
 <main id="main">
     <div class="container">
         <div class="row pt-4">
-            <div class="pagetitle">
-                <h1>{{ __('discount_codes.title') }}</h1>
-                <nav>
-                    <ol class="breadcrumb d-flex {{ $isRtl ? 'text-end' : 'text-start' }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
-                        <li class="breadcrumb-item">
-                            <a href="#">{{ __('discount_codes.breadcrumb_main') }}</a>
-                        </li>
-                        <li class="mx-2">-</li>
-                        <li class="breadcrumb-item active">{{ __('discount_codes.breadcrumb_active') }}</li>
-                    </ol>
-                </nav>
+            <div class="pagetitle mb-3">
+                <h1 class="mb-1">{{ __('discount_codes.title') }}</h1>
+                <x-admin.return-button :href="\App\Support\AdminListReturn::href('discountCodes', 'discountCodes.list', optional($model)->id)" />
             </div>
 
             <x-admin.discount-tabs />
@@ -28,12 +20,13 @@
                 <div class="card-body">
                     <form id="prevent" action="{{ route('discountCodes.edit', $model->id ?? null) }}" method="POST" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
                         @csrf
+                        <input type="hidden" name="return" value="{{ \App\Support\AdminListReturn::fieldValue('discountCodes') }}">
 
                         <div class="row">
                             <!-- Code -->
                             <div class="col-lg-12 col-12">
                                 <div class="mb-3">
-                                    <label for="code" class="form-label">{{ __('discount_codes.code') }}</label>
+                                    <label for="code" class="form-label">{{ __('discount_codes.code') }} <x-admin.required /></label>
                                     <input type="text" name="code" class="form-control"
                                            placeholder="{{ __('discount_codes.code_placeholder') }}"
                                            value="{{ old('code', $model->code ?? '') }}" required>
@@ -46,7 +39,7 @@
                             <!-- Discount Percentage -->
                             <div class="col-lg-12 col-12">
                                 <div class="mb-3">
-                                    <label for="discount_percentage" class="form-label">{{ __('discount_codes.discount_percentage') }}</label>
+                                    <label for="discount_percentage" class="form-label">{{ __('discount_codes.discount_percentage') }} <x-admin.required /></label>
                                     <input type="number" name="discount_percentage" min="1" max="100"
                                            class="form-control"
                                            placeholder="{{ __('discount_codes.discount_percentage_placeholder') }}"
@@ -60,7 +53,7 @@
                             <!-- Expiry Date -->
                             <div class="col-lg-12 col-12">
                                 <div class="mb-3">
-                                    <label for="expiry_date" class="form-label">{{ __('discount_codes.expiry_date') }}</label>
+                                    <label for="expiry_date" class="form-label">{{ __('discount_codes.expiry_date') }} <x-admin.required /></label>
                                     <input type="date" name="expiry_date" class="form-control"
                                            value="{{ old('expiry_date', $model->expiry_date ?? '') }}" required>
                                     @error('expiry_date')

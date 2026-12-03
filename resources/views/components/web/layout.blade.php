@@ -7,7 +7,7 @@
     $isRtl = app()->getLocale() === 'ar';
 @endphp
 <!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
+<html lang="{{ app()->getLocale() }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -21,7 +21,7 @@
     @endif
 
     @if ($branding->faviconUrl())
-        <link rel="icon" href="{{ $branding->faviconUrl() }}" type="image/x-icon">
+        <link rel="icon" href="{{ $branding->faviconUrl() }}" type="image/png">
     @endif
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -76,6 +76,25 @@
     @stack('styles')
 
     <x-web.footer />
+    <x-web.confirm-dialog />
+    <script src="{{ asset('assets/js/storefront-confirm.js') }}?v={{ filemtime(public_path('assets/js/storefront-confirm.js')) }}"></script>
     @stack('scripts')
+    <script src="{{ asset('assets/js/storefront-forms.js') }}?v={{ filemtime(public_path('assets/js/storefront-forms.js')) }}"></script>
+    <script>
+        window.StorefrontFavorites = {
+            addLabel: @json(__('web.add_to_favorites')),
+            removeLabel: @json(__('web.remove_from_favorites')),
+        };
+    </script>
+    <script src="{{ asset('assets/js/favorites.js') }}?v={{ filemtime(public_path('assets/js/favorites.js')) }}"></script>
+    <script>
+        window.StorefrontPresence = {
+            pingUrl: @json(route('analytics.presence')),
+            leaveUrl: @json(route('analytics.presence.leave')),
+            intervalSeconds: {{ (int) config('analytics.presence_heartbeat_seconds', 15) }},
+        };
+    </script>
+    <script src="{{ asset('assets/js/storefront-presence.js') }}?v={{ filemtime(public_path('assets/js/storefront-presence.js')) }}"></script>
+    <script src="{{ asset('assets/js/storefront-navbar.js') }}?v={{ filemtime(public_path('assets/js/storefront-navbar.js')) }}"></script>
 </body>
 </html>

@@ -1,5 +1,4 @@
 const sidebarBtn = document.querySelector(".toggle-sidebar-btn");
-const mainContent = document.getElementById("main");
 
 function closeMobileSidebar() {
     if (window.innerWidth <= 1199) {
@@ -14,14 +13,29 @@ if (sidebarBtn) {
     });
 }
 
-if (mainContent) {
-    mainContent.addEventListener("click", closeMobileSidebar);
-}
+document.addEventListener("click", (event) => {
+    if (!document.body.classList.contains("toggle-sidebar")) {
+        return;
+    }
+    if (event.target.closest(".sidebar") || event.target.closest(".toggle-sidebar-btn")) {
+        return;
+    }
+    closeMobileSidebar();
+});
 
 document.querySelector(".sidebar")?.addEventListener("click", (event) => {
-    if (event.target.closest("a")) {
-        closeMobileSidebar();
+    const link = event.target.closest("a");
+    if (!link) {
+        return;
     }
+    if (link.dataset.bsToggle === "collapse") {
+        return;
+    }
+    const href = (link.getAttribute("href") || "").trim();
+    if (!href || href === "#") {
+        return;
+    }
+    closeMobileSidebar();
 });
 
 document.addEventListener("keydown", (event) => {

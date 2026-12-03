@@ -9,6 +9,7 @@ use App\Models\discountCodes;
 use App\Models\GuestUser;
 use App\Models\orders;
 use App\Models\payments;
+use App\Models\productItems;
 use App\Models\products;
 use App\Models\shoppingCart;
 use App\Rules\ValidPromoCode;
@@ -16,13 +17,13 @@ use App\Services\PdfService;
 use App\Services\AnalyticsService;
 use App\Services\MetaPixelService;
 use App\Services\ShippingService;
+use App\Support\InvoiceDownload;
 use Illuminate\Support\Facades\Schema;
 use App\Traits\Apptraits;
 use Illuminate\Http\Request;
 use App\Support\OrderStatus;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use RuntimeException;
@@ -67,11 +68,43 @@ class CheckoutController extends Controller
             return redirect()->route('checkout')->with('error', __('checkout.invalid_submission'));
         }
 
+        if ($redirect = $this->redirectIfCartExceedsStock()) {
+            return $redirect;
+        }
+
         if (Auth::check()) {
             return $this->processAuthOrder($request);
         }
 
         return $this->processGuestOrder($request);
+    }
+
+    protected function redirectIfCartExceedsStock()
+    {
+        if (Auth::check()) {
+            $lines = shoppingCart::with('productItems')->where('user_id', Auth::id())->get();
+            foreach ($lines as $line) {
+                $available = (int) ($line->productItems->quantity ?? 0);
+                if ((int) $line->quantity > $available) {
+                    return redirect()->route('cart.index')->with('error', __('cart.stock_limit', ['count' => $available]));
+                }
+            }
+
+            return null;
+        }
+
+        foreach (session('cart', []) as $line) {
+            $item = productItems::query()
+                ->where('id', $line['size_id'] ?? 0)
+                ->where('products_id', $line['product_id'] ?? 0)
+                ->first();
+            $available = (int) ($item->quantity ?? 0);
+            if ((int) ($line['quantity'] ?? 0) > $available) {
+                return redirect()->route('cart.index')->with('error', __('cart.stock_limit', ['count' => $available]));
+            }
+        }
+
+        return null;
     }
 
     protected function processAuthOrder(Request $request)
@@ -121,7 +154,7 @@ class CheckoutController extends Controller
                 $orderPayload = [
                     'user_id' => $userId,
                     'total_amount' => $total,
-                    'status' => OrderStatus::PENDING,
+                    'status' => \App\Support\OrderStatus::PENDING,
                     'discount_code_id' => $promoCodeValue->id ?? null,
                     'city_id' => $city->id,
                     'address_id' => $address->id,
@@ -133,7 +166,7 @@ class CheckoutController extends Controller
 
                 $result = $order->addOrderItems($userId);
                 if (! $result['success']) {
-                    throw new RuntimeException($result['message'] ?? 'Failed to add items to order.');
+                    throw new RuntimeException('place_failed');
                 }
 
                 payments::createCashPayment($order->id, $total);
@@ -143,12 +176,12 @@ class CheckoutController extends Controller
         } catch (RuntimeException $e) {
             session(['checkout_token' => Str::uuid()->toString()]);
 
-            return redirect()->back()->withInput()->with('error', $e->getMessage());
+            return redirect()->back()->withInput()->with('error', __('checkout.place_failed'));
         } catch (\Throwable $e) {
             report($e);
             session(['checkout_token' => Str::uuid()->toString()]);
 
-            return redirect()->back()->withInput()->with('error', 'Failed to place order. Please try again.');
+            return redirect()->back()->withInput()->with('error', __('checkout.place_failed'));
         }
 
         return $this->completeOrder($order['order']->id, $order['total'], $order['deliveryFee']);
@@ -196,7 +229,7 @@ class CheckoutController extends Controller
                 $orderPayload = [
                     'user_id' => null,
                     'total_amount' => $total,
-                    'status' => OrderStatus::PENDING,
+                    'status' => \App\Support\OrderStatus::PENDING,
                     'discount_code_id' => $promoCodeValue->id ?? null,
                     'city_id' => $city->id,
                     'address_id' => $address->id,
@@ -209,7 +242,7 @@ class CheckoutController extends Controller
 
                 $result = $order->addOrderItems(null, true);
                 if (! $result['success']) {
-                    throw new RuntimeException($result['message'] ?? 'Failed to add items to order.');
+                    throw new RuntimeException('place_failed');
                 }
 
                 payments::createCashPayment($order->id, $total);
@@ -219,12 +252,12 @@ class CheckoutController extends Controller
         } catch (RuntimeException $e) {
             session(['checkout_token' => Str::uuid()->toString()]);
 
-            return redirect()->back()->withInput()->with('error', $e->getMessage());
+            return redirect()->back()->withInput()->with('error', __('checkout.place_failed'));
         } catch (\Throwable $e) {
             report($e);
             session(['checkout_token' => Str::uuid()->toString()]);
 
-            return redirect()->back()->withInput()->with('error', 'Failed to place order. Please try again.');
+            return redirect()->back()->withInput()->with('error', __('checkout.place_failed'));
         }
 
         return $this->completeOrder($order['order']->id, $order['total'], $order['deliveryFee']);
@@ -336,7 +369,7 @@ class CheckoutController extends Controller
             'isGuestCheckout' => $orderModel->user_id === null,
             'guestEmail' => $orderModel->guestUser?->email,
             'guestName' => $orderModel->guestUser?->name,
-            'invoiceUrl' => URL::temporarySignedRoute('checkout.receipt.invoice', now()->addHours(48), ['order' => $orderModel->id]),
+            'invoiceUrl' => InvoiceDownload::url($orderModel),
             'notifyUrl' => route('checkout.receipt.notify', $orderModel->id),
             'emailSent' => false,
             'emailPending' => true,
@@ -378,9 +411,12 @@ class CheckoutController extends Controller
         abort(403);
     }
 
-    public function receiptInvoice(Request $request, int $order, PdfService $pdf)
+    public function receiptInvoice(Request $request, int $order, PdfService $pdf, ?string $expires = null, ?string $hmac = null)
     {
-        if (! $request->hasValidSignature()) {
+        $pathOk = $expires !== null && $hmac !== null && InvoiceDownload::isValid($order, $expires, $hmac);
+        $queryOk = $request->hasValidSignature();
+
+        if (! $pathOk && ! $queryOk) {
             abort(403);
         }
 

@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Http\Requests\ContactRequest;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use App\Models\Message;
 
 
 
 class ContactController extends Controller
 {
+    use \App\Traits\Apptraits;
+
     public $url = '/admin/contact';
 
     // Show the contact page
@@ -36,37 +39,59 @@ class ContactController extends Controller
     // Handle the contact form submission
     protected function sendToAdmin(array $data): void
     {
-        Mail::send([], [], function ($message) use ($data) {
-            $body = "Someone wants to contact you:\n\n" .
-                "Name: {$data['name']}\n" .
-                "Email: {$data['email']}\n" .
-                "Phone: {$data['phone']}\n\n" .
-                "Message:\n{$data['message']}";
+        $locale = app()->getLocale();
+        app()->setLocale('en');
 
-            $message->to(config('hayah.admin_email'))
-                ->subject('New Contact Message from ' . $data['name'])
-                ->text($body)
-                ->replyTo($data['email']);
-        });
+        try {
+            Mail::send('email.contact-admin', [
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'phone' => $data['phone'],
+                'body' => $data['message'],
+            ], function ($message) use ($data) {
+                $message->to(config('hayah.admin_email'))
+                    ->subject(__('email.contact_admin_subject', ['name' => $data['name']], 'en'))
+                    ->replyTo($data['email']);
+            });
+        } finally {
+            app()->setLocale($locale);
+        }
     }
 
     protected function sendAutoReply(array $data): void
     {
-        Mail::send([], [], function ($message) use ($data) {
-            $body = "Dear {$data['name']},\n\n" .
-                "Thank you for reaching out to us. We have received your message and will contact you shortly.\n\n" .
-                "— Hayah";
+        $brand = app(\App\Services\BrandingService::class);
+        $siteName = $brand->siteName();
+        $from = $brand->supportEmail() ?: config('mail.from.address');
 
+        Mail::send('email.contact-reply', [
+            'name' => $data['name'],
+            'siteName' => $siteName,
+        ], function ($message) use ($data, $siteName, $from) {
             $message->to($data['email'])
-                ->subject('Thank you for contacting Hayah')
-                ->text($body)
-                ->from('hayah@hayahfashion.net', 'Hayah Fashion');
+                ->subject(__('email.contact_reply_subject', ['site' => $siteName]))
+                ->from($from, $siteName);
         });
     }
-    public function list(Request $request, \App\Services\AdminNotificationService $notifications)
+    public function open($id)
     {
-        $notifications->markMessagesRead();
+        $message = Message::find($id);
 
+        if (! $message) {
+            return redirect()->route('admin.contact.list')->with('error', __('messages.not_found'));
+        }
+
+        if (Schema::hasColumn('messages', 'read_at') && $message->read_at === null) {
+            $message->read_at = now();
+            $message->save();
+        }
+
+        return view('admin.contact.show', compact('message'));
+    }
+
+    public function list(Request $request)
+    {
+        $this->rememberAdminListUrl('messages');
         // Get the filter parameters from the request
         $search = $request->input('search');
         $email = $request->input('email');
@@ -104,7 +129,7 @@ class ContactController extends Controller
         $data = $query->paginate(10)->appends(['search' => $search, 'email' => $email, 'phone' => $phone]); // 👈 This preserves filter parameters
 
         // Define the headers for the table
-        $headers = ['ID', 'Name', 'Email', 'Phone', 'Message', 'Created At'];
+        $headers = ['ID', 'Name', 'Email', 'Phone', 'Message', 'Created At', 'Action'];
 
         // Prepare the rows by mapping through the types collection
         $rows = $data->map(function ($data) {
@@ -115,6 +140,7 @@ class ContactController extends Controller
                 'Phone' => $data->phone,
                 'Message' => $data->message,
                 'Created At' => $data->created_at->format('m/d/Y'),
+                'href' => route('admin.contact.show', $data->id),
             ];
         });
 

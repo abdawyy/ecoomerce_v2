@@ -46,21 +46,26 @@ public function store(ReviewRequest $request)
     $product = products::find($request->product_id);
     $user = auth()->user();
 
-    // Prepare email content
-    $body = "A new review has been submitted:\n\n" .
-            "Product: {$product->name}\n" .
-            "User: {$user->name} ({$user->email})\n" .
-            "Rating: {$request->rating}\n\n" .
-            "Comment:\n{$request->comment}";
+    $locale = app()->getLocale();
+    app()->setLocale('en');
 
-    // Send email
-    Mail::raw($body, function ($message) use ($user) {
-        $message->to(config('hayah.admin_email'))
-                ->subject('New Product Review Submitted')
+    try {
+        Mail::send('email.review-notice', [
+            'productName' => $product->name,
+            'userName' => $user->name,
+            'userEmail' => $user->email,
+            'rating' => $request->rating,
+            'comment' => $request->comment,
+        ], function ($message) use ($user, $product) {
+            $message->to(config('hayah.admin_email'))
+                ->subject(__('email.review_subject', ['product' => $product->name], 'en'))
                 ->replyTo($user->email);
-    });
+        });
+    } finally {
+        app()->setLocale($locale);
+    }
 
-    return response()->json(['message' => 'Review submitted']);
+    return response()->json(['message' => __('web.review_submitted')]);
 }
 
     public function list(Request $request, $productId)
@@ -100,7 +105,7 @@ public function store(ReviewRequest $request)
 
         $url = $this->url;
 
-        return view('admin.product.review', compact('headers', 'rows', 'data', 'search', 'url'));
+        return view('admin.product.review', compact('headers', 'rows', 'data', 'search', 'url', 'productId'));
     }
 
     public function toggleUserStatus($id)
@@ -108,7 +113,7 @@ public function store(ReviewRequest $request)
         $review = Review::findOrFail($id);
 
         self::toggleStatus($review);
-        return back()->with('success', 'Status toggled');
+        return back()->with('success', __('admin.status_toggled'));
     }
 
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\AdminNotificationsUpdated;
 use App\Models\GuestUser;
 use App\Models\Message;
 use App\Models\orders;
@@ -46,6 +47,33 @@ class AdminNotificationService
         if (Schema::hasTable('messages') && Schema::hasColumn('messages', 'read_at')) {
             Message::whereNull('read_at')->update(['read_at' => now()]);
         }
+
+        $this->broadcast();
+    }
+
+    public function broadcast(?array $toast = null): void
+    {
+        try {
+            broadcast(new AdminNotificationsUpdated($this->counts(), $toast));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    public function feedPayload(int $limit = 15): array
+    {
+        return $this->activityFeed($limit, true)->map(function ($item) {
+            return [
+                'type' => $item['type'],
+                'title' => $item['title'],
+                'subtitle' => $item['subtitle'],
+                'url' => $item['url'],
+                'icon' => $item['icon'],
+                'variant' => $item['variant'],
+                'at' => optional($item['at'])->toIso8601String(),
+                'ago' => optional($item['at'])->diffForHumans(),
+            ];
+        })->all();
     }
 
     public function recentUnreadMessages(int $limit = 5)
@@ -81,11 +109,16 @@ class AdminNotificationService
             ->get();
     }
 
-    public function activityFeed(int $limit = 15): \Illuminate\Support\Collection
+    public function activityFeed(int $limit = 15, bool $pendingOrdersOnly = false): \Illuminate\Support\Collection
     {
         $items = collect();
 
-        foreach (orders::with(['user', 'guestUser'])->orderByDesc('created_at')->limit(8)->get() as $order) {
+        $orders = orders::with(['user', 'guestUser'])->orderByDesc('created_at');
+        if ($pendingOrdersOnly) {
+            $orders->whereIn('status', OrderStatus::pendingValues());
+        }
+
+        foreach ($orders->limit($pendingOrdersOnly ? $limit : 8)->get() as $order) {
             $customer = $order->user?->name ?? $order->guestUser?->name ?? __('dashboard.guest');
             $items->push([
                 'type' => 'order',
@@ -104,7 +137,7 @@ class AdminNotificationService
                 'at' => $message->created_at,
                 'title' => __('dashboard.activity_message', ['name' => $message->name]),
                 'subtitle' => \Illuminate\Support\Str::limit($message->message, 60),
-                'url' => route('admin.contact.list'),
+                'url' => route('admin.contact.show', $message->id),
                 'icon' => 'bi-envelope',
                 'variant' => 'danger',
             ]);

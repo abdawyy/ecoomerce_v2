@@ -2,8 +2,9 @@
 
 namespace App\Traits;
 
+use App\Services\PublicUpload;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Http\Request;
 
 
@@ -131,59 +132,39 @@ trait Apptraits
      */
 protected function deleteImageFromStorage($imagePath)
 {
-    if (! is_string($imagePath) || $imagePath === '') {
-        return false;
-    }
-
-    $storageRoot = realpath(public_path('storage'));
-    if (! $storageRoot) {
-        return false;
-    }
-
-    $normalized = str_replace(['../', '..\\'], '', $imagePath);
-    $candidate = public_path('storage/'.ltrim($normalized, '/\\'));
-    $real = realpath($candidate);
-
-    if (! $real || ! is_file($real)) {
-        return false;
-    }
-
-    if (! str_starts_with($real, $storageRoot)) {
-        return false;
-    }
-
-    return unlink($real);
+    return $this->deletePublicUpload($imagePath);
 }
+
+    protected function storePublicUpload(UploadedFile $file, string $directory = 'uploads'): string
+    {
+        return app(PublicUpload::class)->store($file, $directory);
+    }
+
+    protected function deletePublicUpload($imagePath): bool
+    {
+        return app(PublicUpload::class)->delete(is_string($imagePath) ? $imagePath : null);
+    }
 
     public function uploadImages(Request $request, $model, int $product_id, string $fieldName = 'images', string $storagePath = 'uploads')
     {
         if ($request->hasFile($fieldName)) {
-            // Iterate through each uploaded file
             foreach ($request->file($fieldName) as $file) {
-                // Generate a unique filename
-                $fileName = time() . '-' . uniqid() . '.' . $file->getClientOriginalExtension(); // Ensure unique filenames
+                if (! $file) {
+                    continue;
+                }
 
-                // Define the target path within public/storage/uploads
-                $targetPath = public_path('storage/' . $storagePath . '/' . $fileName); // public/storage/uploads/filename.jpg
+                $relative = $this->storePublicUpload($file, $storagePath);
 
-                // Move the file to the specified path
-                $file->move(public_path('storage/' . $storagePath), $fileName); // Move file to public/storage/uploads
-
-                // Create a new instance of the model for each image
                 $imageModel = new $model;
-
-                // Set the properties
-                $imageModel->products_id = $product_id; // Set the product ID
-                $imageModel->images = $storagePath . '/' . $fileName; // Store the relative file path
-
-                // Save the model instance to the database
+                $imageModel->products_id = $product_id;
+                $imageModel->images = $relative;
                 $imageModel->save();
             }
 
-            return true; // Indicate that images were uploaded successfully
+            return true;
         }
 
-        return false; // No images uploaded
+        return false;
     }
 
     // Step 1: Function to filter out null values from the quantities array
@@ -217,5 +198,48 @@ protected function generatePdfInvoice($order)
 {
     return app(\App\Services\PdfService::class)->saveInvoices($order);
 }
+
+    protected function rememberAdminListUrl(string $key): void
+    {
+        session(['admin.list_url.'.$key => url()->full()]);
+    }
+
+    protected function isSafeAdminUrl(?string $url): bool
+    {
+        return \App\Support\AdminListReturn::isSafe($url);
+    }
+
+    protected function resolveAdminListUrl(\Illuminate\Http\Request $request, string $defaultRoute, string $listKey): string
+    {
+        foreach ([$request->input('return'), session('admin.list_url.'.$listKey)] as $candidate) {
+            if ($this->isSafeAdminUrl(is_string($candidate) ? $candidate : null)) {
+                return $candidate;
+            }
+        }
+
+        return route($defaultRoute);
+    }
+
+    protected function redirectToAdminList(\Illuminate\Http\Request $request, string $defaultRoute, string $listKey, mixed $id = null, ?string $success = null, ?string $error = null)
+    {
+        $url = $this->resolveAdminListUrl($request, $defaultRoute, $listKey);
+        if ($id) {
+            $url = \App\Support\AdminListReturn::withoutPage(preg_replace('/#.*$/', '', $url) ?: $url);
+            $url .= '#admin-row-'.$id;
+        }
+
+        $redirect = redirect()->to($url);
+        if ($success) {
+            $redirect->with('success', $success);
+        }
+        if ($error) {
+            $redirect->with('error', $error);
+        }
+        if ($id) {
+            $redirect->with('highlight_id', $id);
+        }
+
+        return $redirect;
+    }
 
 }

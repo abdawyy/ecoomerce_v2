@@ -1,8 +1,34 @@
+<x-admin.confirm-dialog />
+
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src={{ asset("admin/assets/js/bootstrap.bundle.min.js")}}></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
-<script src={{ asset("admin/assets/js/admin-theme.js")}}></script>
-<script src={{ asset("admin/assets/js/main-Dashboard.js")}}></script>
+<script src="{{ asset('admin/assets/js/admin-theme.js') }}?v={{ filemtime(public_path('admin/assets/js/admin-theme.js')) }}"></script>
+<script src="{{ asset('admin/assets/js/admin-confirm.js') }}?v={{ filemtime(public_path('admin/assets/js/admin-confirm.js')) }}"></script>
+<script src="{{ asset('admin/assets/js/main-Dashboard.js') }}?v={{ filemtime(public_path('admin/assets/js/main-Dashboard.js')) }}"></script>
+@auth('admin')
+@php
+    $broadcastConn = config('broadcasting.connections.'.config('broadcasting.default'), config('broadcasting.connections.pusher'));
+    $adminNotifyConfig = [
+        'enabled' => in_array(config('broadcasting.default'), ['pusher', 'reverb'], true),
+        'key' => $broadcastConn['key'] ?? '',
+        'cluster' => data_get($broadcastConn, 'options.cluster', 'mt1'),
+        'host' => data_get($broadcastConn, 'options.host', '127.0.0.1'),
+        'port' => (int) data_get($broadcastConn, 'options.port', 6001),
+        'forceTLS' => data_get($broadcastConn, 'options.scheme') === 'https',
+        'authEndpoint' => url('/broadcasting/auth'),
+        'countsUrl' => route('admin.notifications.counts'),
+        'feedUrl' => route('admin.notifications.feed'),
+        'emptyText' => __('dashboard.no_activity'),
+    ];
+@endphp
+<script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/laravel-echo@1.16.1/dist/echo.iife.js"></script>
+<script>
+    window.AdminNotifyConfig = @json($adminNotifyConfig);
+</script>
+<script src="{{ asset('admin/assets/js/admin-notifications.js') }}?v={{ filemtime(public_path('admin/assets/js/admin-notifications.js')) }}"></script>
+@endauth
 
 <style>
 	/* Global Toastr Styling */
@@ -73,4 +99,21 @@
 			}
 		@endif
 	});
+</script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var id = @json(session('highlight_id'));
+        if (!id) {
+            var match = String(window.location.hash || '').match(/^#admin-row-(\d+)$/);
+            id = match ? match[1] : null;
+        }
+        if (!id) return;
+        var row = document.getElementById('admin-row-' + id);
+        if (!row) return;
+        row.classList.add('is-highlighted');
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        window.setTimeout(function () {
+            row.classList.remove('is-highlighted');
+        }, 4000);
+    });
 </script>

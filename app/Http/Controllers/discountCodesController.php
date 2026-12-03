@@ -20,10 +20,23 @@ class discountCodesController extends Controller
         $model = $this->model::find($id);
 
         if ($request->isMethod('post')) {
+            $expiryRule = 'required|date|after:today';
+            if ($model && $model->expiry_date) {
+                try {
+                    $stored = \Illuminate\Support\Carbon::parse($model->expiry_date)->toDateString();
+                    $submitted = \Illuminate\Support\Carbon::parse((string) $request->input('expiry_date'))->toDateString();
+                    if ($submitted === $stored) {
+                        $expiryRule = 'required|date';
+                    }
+                } catch (\Throwable $e) {
+                    $expiryRule = 'required|date|after:today';
+                }
+            }
+
             $request->validate([
-                'code' => 'required|string|max:255', // Validates that code is required and a string with max 255 characters
-                'discount_percentage' => 'required|numeric|min:0|max:100', // Validates that the discount_percentage is a number between 0 and 100
-                'expiry_date' => 'required|date|after:today', // Validates expiry_date as a date and it must be a future date
+                'code' => 'required|string|max:255|unique:discount_codes,code,'.($id ?: 'NULL').',id',
+                'discount_percentage' => 'required|numeric|min:0|max:100',
+                'expiry_date' => $expiryRule,
             ]);
 
             $attributes = [
@@ -38,10 +51,10 @@ class discountCodesController extends Controller
             $model = self::updateOrCreate($this->model, $attributes, $values);
 
             if ($model) {
-                return redirect()->route('discountCodes.list')->with('success', 'your Discount Code has been successful saved.');
+                return $this->redirectToAdminList($request, 'discountCodes.list', 'discountCodes', $model->id, __('admin.saved'));
 
             } else {
-                return redirect()->route('discountCodes.list')->with('error', 'cannot be saved saved.');
+                return $this->redirectToAdminList($request, 'discountCodes.list', 'discountCodes', $id, null, __('admin.save_failed'));
 
             }
             // Optionally return a view with the model data for editing
@@ -54,6 +67,7 @@ class discountCodesController extends Controller
     // Method to list types with search functionality
     public function list(Request $request)
     {
+        $this->rememberAdminListUrl('discountCodes');
         // Get the filter parameters from the request
         $search = $request->input('search');
         $minDiscount = $request->input('min_discount');
@@ -99,6 +113,7 @@ class discountCodesController extends Controller
                 'Discount Percentage' => $data->discount_percentage . ' %',
                 'Expiry Date' => $data->expiry_date,
                 'Created At' => $data->created_at->format('m/d/Y'),
+                'href' => route('discountCodes.edit', $data->id),
                 'is_active' => $data->is_active
 
             ];
@@ -117,10 +132,10 @@ class discountCodesController extends Controller
         // Handle the flash message based on the result
         if ($isDeleted) {
             // Success flash message
-            return redirect()->back()->with('success', 'Record deleted successfully.');
+            return redirect()->back()->with('success', __('admin.record_deleted'));
         } else {
             // Failure flash message
-            return redirect()->back()->with('error', 'Failed to delete the record. Record may not exist.');
+            return redirect()->back()->with('error', __('admin.record_delete_failed'));
         }
     }
     public function toggleUserStatus($id)
@@ -128,7 +143,7 @@ class discountCodesController extends Controller
         $discount_codes = discountCodes::findOrFail($id);
 
         self::toggleStatus($discount_codes); // now using self
-        return back()->with('success', 'Status toggled');
+        return back()->with('success', __('admin.status_toggled'));
     }
 
     public function freeShipping(BrandingService $branding)

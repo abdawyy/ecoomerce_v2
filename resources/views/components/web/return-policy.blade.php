@@ -21,12 +21,12 @@
     }
 @endphp
 
-@if ($paragraphs !== [] && $variant === 'compact')
+@if ($variant === 'compact')
     <p {{ $attributes->merge(['class' => 'return-policy-compact mb-0']) }}>
         {{ $intro ?: $policyTitle }}
         <a href="{{ route('legal') }}#returns">{{ __('web.returns_details') }}</a>
     </p>
-@elseif ($paragraphs !== [])
+@else
     <section {{ $attributes->merge(['class' => 'return-policy' . ($tone === 'inverse' ? ' is-inverse' : '')]) }} @if($anchor) id="returns" @endif>
         <h2 class="return-policy-title">{{ $policyTitle }}</h2>
         @if ($intro)

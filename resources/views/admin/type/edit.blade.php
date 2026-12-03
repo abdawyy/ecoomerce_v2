@@ -7,29 +7,20 @@
 <main id="main">
     <div class="container">
         <div class="row pt-4">
-            <div class="pagetitle">
-                <h1>{{ __('types.title') }}</h1>
-                <nav>
-                    <ol class="breadcrumb d-flex {{ $isRtl ? 'text-end' : 'text-start' }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
-                        <li class="breadcrumb-item">
-                            <a href="#">{{ __('types.breadcrumb_main') }}</a>
-                        </li>
-                        <li class="mx-2">-</li>
-                        <li class="breadcrumb-item active">
-                            {{ __('types.breadcrumb_edit') }}
-                        </li>
-                    </ol>
-                </nav>
+            <div class="pagetitle mb-3">
+                <h1 class="mb-1">{{ __('types.title') }}</h1>
+                <x-admin.return-button :href="\App\Support\AdminListReturn::href('types', 'type.list', optional($model)->id)" />
             </div>
 
             <div class="card">
                 <div class="card-body">
                     <form id="prevent" action="{{ route('type.edit',  $model->id ?? null) }}" method="POST">
                         @csrf
+                        <input type="hidden" name="return" value="{{ \App\Support\AdminListReturn::fieldValue('types') }}">
                         <div class="row">
                             <div class="col-lg-12 col-12">
                                 <div class="mb-3">
-                                    <label for="productName" class="form-label">{{ __('types.form_label_name') }}</label>
+                                    <label for="productName" class="form-label">{{ __('types.form_label_name') }} <x-admin.required /></label>
                                     <input type="text" name="name" class="form-control"
                                            placeholder="{{ __('types.form_placeholder_name') }}"
                                            id="productName"

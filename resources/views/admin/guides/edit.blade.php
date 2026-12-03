@@ -34,11 +34,14 @@
 
         <div class="row pt-4">
 
-            <div class="pagetitle d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="pagetitle d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
 
-                <h1>{{ __('guides.admin_title') }}</h1>
+                <div>
+                    <h1 class="mb-1">{{ __('guides.admin_title') }}</h1>
+                    <x-admin.return-button :href="\App\Support\AdminListReturn::href('guides', 'guides.admin.list')" />
+                </div>
 
-                <div class="d-flex flex-wrap gap-2">
+                <div class="d-flex flex-wrap gap-2 align-items-center">
 
                     <a href="{{ route('guides.admin.sample.preview', ['lang' => 'en']) }}" class="btn btn-outline-secondary btn-sm" target="_blank">{{ __('guides.sample_preview_en') }}</a>
 
@@ -65,12 +68,13 @@
                     <form action="{{ route('guides.admin.edit', $model->id ?? null) }}" method="POST" enctype="multipart/form-data" id="guide-form">
 
                         @csrf
+                        <input type="hidden" name="return" value="{{ \App\Support\AdminListReturn::fieldValue('guides') }}">
 
                         <div class="row g-3">
 
                             <div class="col-md-6">
 
-                                <label class="form-label">Title (EN) *</label>
+                                <label class="form-label">Title (EN) <x-admin.required /></label>
 
                                 <input type="text" name="title_en" class="form-control" value="{{ $titleEn }}" required>
 
@@ -102,7 +106,7 @@
 
                             <div class="col-md-3">
 
-                                <label class="form-label">Content type</label>
+                                <label class="form-label">Content type <x-admin.required /></label>
 
                                 <select name="content_type" class="form-select">
 
@@ -214,24 +218,23 @@
 
     const sampleAr = @json(__('pdf_sample.html', [], 'ar'));
 
+    function confirmReplace(message, onYes) {
+        const ask = window.AdminConfirm ? AdminConfirm.ask({ message: message, danger: true }) : Promise.resolve(window.confirm(message));
+        ask.then(function (ok) {
+            if (ok) onYes();
+        });
+    }
+
     document.getElementById('load-sample-en')?.addEventListener('click', () => {
-
-        if (confirm('Replace English HTML with the sample template?')) {
-
+        confirmReplace('Replace English HTML with the sample template?', function () {
             document.getElementById('html_content_en').value = sampleEn;
-
-        }
-
+        });
     });
 
     document.getElementById('load-sample-ar')?.addEventListener('click', () => {
-
-        if (confirm('Replace Arabic HTML with the sample template?')) {
-
+        confirmReplace('Replace Arabic HTML with the sample template?', function () {
             document.getElementById('html_content_ar').value = sampleAr;
-
-        }
-
+        });
     });
 
 })();

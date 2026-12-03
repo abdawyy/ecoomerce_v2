@@ -5,9 +5,10 @@ namespace App\Services;
 use App\Models\Guide;
 use App\Models\orders;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\File;
+use Illuminate\Http\UploadedFile;
 use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
+use Symfony\Component\HttpFoundation\Response as BaseResponse;
 
 class PdfService
 {
@@ -32,8 +33,8 @@ class PdfService
             'supportEmail' => $this->branding->supportEmail(),
             'supportPhone' => $this->branding->supportPhone(),
             'websiteUrl' => url('/'),
-            'logoPath' => $logoPath,
-            'logoSrc' => $logoPath ? $this->imageDataUri($logoPath) : null,
+            'logoPath' => $logoPath && is_file($logoPath) ? $logoPath : null,
+            'logoSrc' => ($logoPath && is_file($logoPath)) ? $this->imageDataUri($logoPath) : null,
             'primaryColor' => $this->branding->primaryColor(),
             'accentColor' => $settings->accent_color ?? $this->branding->primaryColor(),
             'footerText' => $locale === 'ar'
@@ -84,17 +85,22 @@ class PdfService
     {
         $locale = app()->getLocale();
 
-        return $this->pdfResponse(
-            $this->renderPdf('pdf.invoice', $this->invoiceViewData($order, $locale)),
-            'invoice_'.$order->id.'.pdf'
-        );
+        try {
+            return $this->pdfResponse(
+                $this->renderPdf('pdf.invoice', $this->invoiceViewData($order, $locale)),
+                'invoice_'.$order->id.'.pdf'
+            );
+        } catch (\Throwable $e) {
+            report($e);
+            abort(500, 'Invoice could not be generated.');
+        }
     }
 
-    public function streamGuide(Guide $guide, ?string $locale = null): Response
+    public function streamGuide(Guide $guide, ?string $locale = null): BaseResponse
     {
         if ($guide->content_type === 'upload' && $guide->file_path) {
-            $full = public_path('storage/'.$guide->file_path);
-            if (file_exists($full)) {
+            $full = app(PublicUpload::class)->locate($guide->file_path);
+            if ($full) {
                 return response()->download($full, $guide->slug.'.pdf');
             }
         }
@@ -279,7 +285,16 @@ class PdfService
             default => 'image/jpeg',
         };
 
-        return 'data:'.$mime.';base64,'.base64_encode(file_get_contents($path));
+        if (! is_file($path) || ! is_readable($path)) {
+            return '';
+        }
+
+        $bytes = file_get_contents($path);
+        if ($bytes === false) {
+            return '';
+        }
+
+        return 'data:'.$mime.';base64,'.base64_encode($bytes);
     }
 
     protected function sampleOrder(?string $locale = null): orders
@@ -345,17 +360,13 @@ class PdfService
         return $order;
     }
 
-    public function uploadGuideFile($file): string
+    public function uploadGuideFile(UploadedFile $file): string
     {
         $directory = config('pdf.guides_directory', 'guides');
-        $targetDir = public_path('storage/'.$directory);
-        if (! is_dir($targetDir)) {
-            mkdir($targetDir, 0775, true);
-        }
-        $fileName = 'guide_'.time().'.'.$file->getClientOriginalExtension();
-        $file->move($targetDir, $fileName);
+        $extension = strtolower((string) ($file->getClientOriginalExtension() ?: 'pdf'));
+        $extension = preg_replace('/[^a-z0-9]/', '', $extension) ?: 'pdf';
 
-        return $directory.'/'.$fileName;
+        return app(PublicUpload::class)->store($file, $directory, 'guide_'.time().'.'.$extension);
     }
 
     public function deleteGuideFile(?string $path): void
@@ -363,9 +374,7 @@ class PdfService
         if (empty($path)) {
             return;
         }
-        $full = public_path('storage/'.$path);
-        if (file_exists($full)) {
-            File::delete($full);
-        }
+
+        app(PublicUpload::class)->delete($path);
     }
 }

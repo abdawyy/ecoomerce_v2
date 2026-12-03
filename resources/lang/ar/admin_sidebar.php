@@ -29,7 +29,7 @@ return [
 
 
     'branding' => 'الهوية والوسائط',
-    'guides' => 'أدلة المقاسات',
+    'home_cards' => 'كروت الصفحة الرئيسية',
     'pages' => 'الصفحات',
     'order_list' => 'قائمة الطلبات',
     'user_list' => 'قائمة المستخدمين',
@@ -41,6 +41,8 @@ return [
     'add_discount_code' => 'إضافة رمز خصم',
     'free_shipping' => 'الشحن المجاني', // ✅ Translated version
     'messages_list' => 'قائمة الرسائل',
+    'guides' => 'أدلة المقاسات',
+    'catalog_filters' => 'فلاتر المنتجات',
 
     'section_operations' => 'العمليات',
     'section_catalog' => 'المخزون',

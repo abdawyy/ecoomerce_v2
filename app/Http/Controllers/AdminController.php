@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Admin;
 use App\Traits\Apptraits;
 use App\Models\orders;
@@ -49,11 +51,11 @@ class AdminController extends Controller
             'is_active' => 1,
         ])) {
             // Redirect to admin dashboard on successful login
-            return redirect()->route("admin.dashboard")->with('success', 'Login successful');
+            return redirect()->route("admin.dashboard")->with('success', __('admin.login_success'));
         }
 
         // Return with error if login failed
-        return back()->withErrors(['email' => 'Invalid credentials.'])->withInput();
+        return back()->withErrors(['email' => __('admin.invalid_credentials')])->withInput();
     }
     public function logout(Request $request)
     {
@@ -65,7 +67,7 @@ class AdminController extends Controller
         $request->session()->regenerateToken();
 
         // Redirect to the login page with a success message
-        return redirect()->route('admin.login')->with('success', 'Logged out successfully.');
+        return redirect()->route('admin.login')->with('success', __('admin.logged_out'));
     }
 
 
@@ -100,7 +102,7 @@ class AdminController extends Controller
         ]);
 
         // Redirect to the admin login page after registration
-        return redirect()->route('admin.login')->with('success', 'Registration successful. Please log in.');
+        return redirect()->route('admin.login')->with('success', __('admin.registered'));
     }
 
     /**
@@ -123,10 +125,6 @@ class AdminController extends Controller
         $notify = $notifications->counts();
         $pendingOrders = $notify['pending_orders'];
         $liveCount = $analytics->liveVisitorCount();
-        $latestOrderId = (int) orders::max('id');
-        $latestUserId = (int) User::max('id');
-        $latestGuestId = (int) \App\Models\GuestUser::max('id');
-        $latestMessageId = (int) \App\Models\Message::max('id');
 
         $activityFeed = $notifications->activityFeed(15);
 
@@ -143,10 +141,6 @@ class AdminController extends Controller
             'pendingOrders',
             'notify',
             'liveCount',
-            'latestOrderId',
-            'latestUserId',
-            'latestGuestId',
-            'latestMessageId',
             'activityFeed',
             'chartRevenue',
             'chartViews',
@@ -194,7 +188,7 @@ class AdminController extends Controller
             'latest_user_id' => (int) User::max('id'),
             'latest_guest_id' => (int) \App\Models\GuestUser::max('id'),
             'latest_message_id' => (int) \App\Models\Message::max('id'),
-            'new_orders' => $newOrdersQuery->get()->map(fn ($order) => [
+            'new_order_items' => $newOrdersQuery->get()->map(fn ($order) => [
                 'id' => $order->id,
                 'total' => (float) $order->total_amount,
                 'status' => $order->status,
@@ -202,32 +196,33 @@ class AdminController extends Controller
                 'created_at' => $order->created_at?->diffForHumans(),
                 'url' => route('order.show', $order->id),
             ]),
-            'new_users' => $newUsersQuery->get()->map(fn ($user) => [
+            'new_user_items' => $newUsersQuery->get()->map(fn ($user) => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'created_at' => $user->created_at?->diffForHumans(),
                 'url' => route('user.show', $user->id),
             ]),
-            'new_guests' => $newGuestsQuery->get()->map(fn ($guest) => [
+            'new_guest_items' => $newGuestsQuery->get()->map(fn ($guest) => [
                 'id' => $guest->id,
                 'name' => $guest->name,
                 'email' => $guest->email,
                 'created_at' => $guest->created_at?->diffForHumans(),
                 'url' => route('admin.guest.show', $guest->id),
             ]),
-            'new_messages' => $newMessagesQuery->get()->map(fn ($message) => [
+            'new_message_items' => $newMessagesQuery->get()->map(fn ($message) => [
                 'id' => $message->id,
                 'name' => $message->name,
                 'email' => $message->email,
                 'preview' => \Illuminate\Support\Str::limit($message->message, 60),
                 'created_at' => $message->created_at?->diffForHumans(),
-                'url' => route('admin.contact.list'),
+                'url' => route('admin.contact.show', $message->id),
             ]),
         ]);
     }
     public function list(Request $request)
     {
+        $this->rememberAdminListUrl('admins');
         // Get the search parameter from the request
         $search = $request->input('search');
 
@@ -241,10 +236,14 @@ class AdminController extends Controller
         ];
 
         // Use the search scope defined in the AppTrait
-        $admins = Admin::search($search, $headerMap)->paginate(10)->appends(['search' => $search]); // 👈 This preserves the search query;
+        $admins = Admin::visible()
+            ->with(['creator', 'updater'])
+            ->search($search, $headerMap)
+            ->paginate(10)
+            ->appends(['search' => $search]);
 
         // Define the headers for the table
-        $headers = ['ID', 'Name', 'Email', 'Created At', 'Action'];
+        $headers = ['ID', 'Name', 'Email', 'Created By', 'Created At', 'Modified By', 'Modified At', 'Action'];
 
         // Prepare the rows by mapping through the admins collection
         $rows = $admins->map(function ($admin) {
@@ -252,8 +251,12 @@ class AdminController extends Controller
                 'ID' => $admin->id,
                 'Name' => $admin->username,
                 'Email' => $admin->email,
-                'Created At' => $admin->created_at->format('m/d/Y'),
-                'is_active' => $admin->is_active
+                'Created By' => $admin->creator->username ?? '—',
+                'Created At' => $admin->created_at?->format('m/d/Y H:i') ?? '—',
+                'Modified By' => $admin->updater->username ?? '—',
+                'Modified At' => $admin->updated_at?->format('m/d/Y H:i') ?? '—',
+                'href' => route('admin.edit', $admin->id),
+                'is_active' => $admin->is_active,
             ];
         });
         $url = '/admin';
@@ -262,22 +265,92 @@ class AdminController extends Controller
         return view('admin.admin.list', compact('headers', 'rows', 'admins', 'search', 'url'));
     }
 
+    public function create(Request $request)
+    {
+        if ($request->isMethod('post')) {
+            $request->validate([
+                'username' => 'required|string|max:255|unique:admins',
+                'email' => 'required|email|unique:admins',
+                'password' => 'required|min:6|confirmed',
+            ]);
+
+            $admin = new Admin([
+                'username' => $request->username,
+                'email' => $request->email,
+                'password' => Hash::make($request->password),
+                'is_active' => 1,
+            ]);
+            $admin->stampCurrentAdmin(true);
+            $admin->save();
+
+            return $this->redirectToAdminList(
+                $request,
+                'admin.list',
+                'admins',
+                $admin->id,
+                __('admin_list.created')
+            );
+        }
+
+        return view('admin.admin.edit', ['model' => null]);
+    }
+
+    public function edit(Request $request, $id)
+    {
+        $model = Admin::with(['creator', 'updater'])->find($id);
+        if (! $model || $model->isHidden()) {
+            abort(404);
+        }
+
+        if ($request->isMethod('post')) {
+            $request->validate([
+                'username' => 'required|string|max:255|unique:admins,username,'.$model->id,
+                'email' => 'required|email|unique:admins,email,'.$model->id,
+                'password' => 'nullable|min:6|confirmed',
+            ]);
+
+            $model->username = $request->username;
+            $model->email = $request->email;
+            if ($request->filled('password')) {
+                $model->password = Hash::make($request->password);
+            }
+            $model->stampCurrentAdmin();
+            $model->save();
+
+            return $this->redirectToAdminList(
+                $request,
+                'admin.list',
+                'admins',
+                $model->id,
+                __('admin_list.updated')
+            );
+        }
+
+        return view('admin.admin.edit', compact('model'));
+    }
+
     public function delete($id)
     {
+        $admin = Admin::find($id);
+        if (! $admin || $admin->isHidden()) {
+            abort(404);
+        }
+
         // Call the deleteRecord function from the trait
         $isDeleted = self::deleteRecord($this->model, $id);
 
         // Handle the flash message based on the result
         if ($isDeleted) {
             // Success flash message
-            return redirect()->back()->with('success', 'Record deleted successfully.');
+            return redirect()->back()->with('success', __('admin.record_deleted'));
         } else {
             // Failure flash message
-            return redirect()->back()->with('error', 'Failed to delete the record. Record may not exist.');
+            return redirect()->back()->with('error', __('admin.record_delete_failed'));
         }
     }
     public function orderList(Request $request)
     {
+        $this->rememberAdminListUrl('orders');
         // Get the filter parameters from the request
         $search = $request->input('search');
         $status = $request->input('status');
@@ -312,7 +385,7 @@ class AdminController extends Controller
         
         // Apply status filter
         if ($status) {
-            $query = $query->whereIn('status', OrderStatus::aliases($status));
+            $query = $query->whereIn('status', OrderStatus::listFilterValues($status));
         }
 
         // Paginate and preserve query parameters
@@ -336,8 +409,10 @@ class AdminController extends Controller
                 'Total Amount' => $order->total_amount,
                 'Code' => $code,
                 'City' => $city,
-                'Status' => $order->status,
+                'Status' => OrderStatus::normalize($order->status),
                 'Created At' => $createdAt,
+                'href' => route('order.show', $order->id),
+                'status_url' => route('order.changeStatus', $order->id),
             ];
         });
 
@@ -364,7 +439,7 @@ class AdminController extends Controller
         // Check if the order exists
         if (!$order) {
             // Redirect back with an error message if the order is not found
-            return redirect()->back()->with('error', 'Order not found');
+            return redirect()->back()->with('error', __('admin.order_not_found'));
         }
 
         // Pass the order data to the view
@@ -386,7 +461,7 @@ class AdminController extends Controller
         $order = orders::find($id);
 
         if (!$order) {
-            return redirect()->back()->with('error', 'Order not found');
+            return redirect()->back()->with('error', __('admin.order_not_found'));
         }
 
         // Validate and update the status
@@ -394,16 +469,45 @@ class AdminController extends Controller
             'status' => OrderStatus::validationRule(),
         ]);
 
-        $order->transitionTo($request->status);
+        $from = OrderStatus::normalize($order->status);
+        $to = OrderStatus::normalize($request->status);
 
-        return redirect()->back()->with('success', 'Order status updated successfully');
+        try {
+            $order->transitionTo($request->status);
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        if ($from === $to) {
+            return redirect()->back()->with('success', __('admin.order_status_updated'));
+        }
+
+        $order->load(['user:id,name,email', 'guestUser:id,name,email']);
+        $customerEmail = $order->user->email ?? $order->guestUser->email ?? null;
+
+        if (! $customerEmail) {
+            return redirect()->back()->with('error', __('admin.order_status_updated_email_failed'));
+        }
+
+        try {
+            Mail::to($customerEmail)->send(new OrderStatusUpdatedMail($order->fresh([
+                'user:id,name,email',
+                'guestUser:id,name,email',
+            ])));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->back()->with('error', __('admin.order_status_updated_email_failed'));
+        }
+
+        return redirect()->back()->with('success', __('admin.order_status_updated_email_sent'));
     }
     public function userShow($id, AdminCustomerProfileService $profiles)
     {
         $user = User::find($id);
 
         if (! $user) {
-            return redirect()->back()->with('error', 'user not found');
+            return redirect()->back()->with('error', __('admin.user_not_found'));
         }
 
         $profile = $profiles->fromUser($user);
@@ -413,8 +517,14 @@ class AdminController extends Controller
     public function toggleUserStatus($id)
     {
         $admin = Admin::findOrFail($id);
+        if ($admin->isHidden()) {
+            abort(404);
+        }
 
-        self::toggleStatus($admin); // now using self
-        return back()->with('success', 'Status toggled');
+        self::toggleStatus($admin);
+        $admin->stampCurrentAdmin();
+        $admin->save();
+
+        return back()->with('success', __('admin.status_toggled'));
     }
 }

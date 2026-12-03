@@ -10,9 +10,13 @@ use App\Models\Type;
 use App\Models\productImages;
 
 use App\Models\Guide;
+use App\Models\orders;
 use App\Services\AnalyticsService;
+use App\Services\CatalogFilterService;
 use App\Services\MetaPixelService;
+use App\Support\OrderStatus;
 use App\Traits\Apptraits;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -40,6 +44,12 @@ class ProductController extends Controller
 
 
         if ($request->isMethod('post')) {
+            if ($this->requestExceededPostMax($request)) {
+                return redirect()->back()->withInput()->withErrors([
+                    'images' => __('products.images_too_large'),
+                ]);
+            }
+
             // Validate the incoming request
 
             self::filterQuantities($request);
@@ -90,9 +100,9 @@ class ProductController extends Controller
             }
             $quantities = $request->quantities ?? [];
             $customSize = trim((string) $request->input('custom_size', ''));
-            $customQty = $request->input('custom_size_qty');
-            if ($customSize !== '' && $customQty !== null && $customQty !== '') {
-                $quantities[$customSize] = $customQty;
+            if ($customSize !== '') {
+                $customQty = $request->input('custom_size_qty');
+                $quantities[$customSize] = ($customQty === null || $customQty === '') ? 0 : $customQty;
             }
 
             if (collect($quantities)->filter(fn ($qty) => $qty !== null && $qty !== '')->isEmpty()) {
@@ -101,29 +111,59 @@ class ProductController extends Controller
                 ]);
             }
 
-            $imagesModel = new productImages();
-
-            try {
-                if ($id) {
-                    $model = $this->model::query()->find($id);
-                    if (! $model) {
-                        return redirect()->route('products.edit')->with('error', 'Your product could not be saved.');
-                    }
-                    $model->fill($values);
-                    $model->save();
-                } else {
-                    $model = $this->model::query()->create($values);
-                }
-            } catch (\Throwable $e) {
-                report($e);
-
-                return redirect()->back()->withInput()->with('error', 'Your product could not be saved.');
+            if ($this->requestExceededPostMax($request)) {
+                return redirect()->back()->withInput()->withErrors([
+                    'images' => __('products.images_too_large'),
+                ]);
             }
 
-            self::uploadImages($request, $imagesModel, $model->id);
-            $this->saveProductItems($quantities, $model);
+            foreach ($request->file('images', []) ?: [] as $file) {
+                if ($file && ! $file->isValid()) {
+                    return redirect()->back()->withInput()->withErrors([
+                        'images' => __('products.images_too_large'),
+                    ]);
+                }
+            }
 
-            return redirect()->route('products.list')->with('success', 'Your product has been successfully saved.');
+            $storedFiles = [];
+            $savedId = $id;
+
+            try {
+                DB::transaction(function () use ($request, $values, $id, $quantities, &$storedFiles, &$savedId) {
+                    if ($id) {
+                        $model = $this->model::query()->find($id);
+                        if (! $model) {
+                            throw new \RuntimeException('missing-product');
+                        }
+                        $model->fill($values);
+                        $model->save();
+                    } else {
+                        $model = $this->model::query()->create($values);
+                    }
+                    $savedId = $model->id;
+
+                    $this->storeUploadedImages($request, $model->id, $storedFiles);
+                    $this->saveProductItems($quantities, $model);
+                });
+            } catch (\Throwable $e) {
+                foreach ($storedFiles as $relative) {
+                    $this->deleteStoredUpload($relative);
+                }
+
+                if ($e instanceof \RuntimeException && $e->getMessage() === 'missing-product') {
+                    return redirect()->route('products.edit')->with('error', __('products.save_failed'));
+                }
+
+                report($e);
+
+                return redirect()->back()->withInput()->withErrors([
+                    'images' => $e instanceof \RuntimeException
+                        ? $e->getMessage()
+                        : __('products.images_save_failed'),
+                ]);
+            }
+
+            return $this->redirectToAdminList($request, 'products.list', 'products', $savedId, __('products.saved'));
         }
         $categories = Category::all();
         $types = Type::all();
@@ -184,27 +224,95 @@ class ProductController extends Controller
 
     public function saveProductItems($quantities, $model)
     {
+        $submitted = [];
+
         foreach ($quantities as $size => $quantity) {
-            if ($quantity === null || $quantity === '') {
+            $size = trim((string) $size);
+            if ($size === '') {
                 continue;
             }
 
-            $values = [
-                'quantity' => $quantity,
-                'size' => $size,
-                'products_id' => $model->id
-            ];
+            if ($quantity === null || $quantity === '') {
+                $quantity = 0;
+            }
 
-            $attributes = [
+            $submitted[] = $size;
+
+            self::updateOrCreate($this->association, [
                 'products_id' => $model->id,
-                'size' => $size
-            ];
+                'size' => $size,
+            ], [
+                'quantity' => (int) $quantity,
+                'size' => $size,
+                'products_id' => $model->id,
+            ]);
+        }
 
-            self::updateOrCreate($this->association, $attributes, $values);
+        $existing = $model->productItems();
+        if ($submitted !== []) {
+            $existing->whereNotIn('size', $submitted);
+        }
+        $existing->update(['quantity' => 0]);
+    }
+
+    protected function storeUploadedImages(Request $request, int $productId, array &$stored): void
+    {
+        if (! $request->hasFile('images')) {
+            return;
+        }
+
+        foreach ($request->file('images') as $file) {
+            if (! $file) {
+                continue;
+            }
+
+            $relative = $this->storePublicUpload($file, 'uploads');
+            $stored[] = $relative;
+
+            $imageModel = new productImages();
+            $imageModel->products_id = $productId;
+            $imageModel->images = $relative;
+            $imageModel->save();
         }
     }
+
+    protected function deleteStoredUpload(string $relative): void
+    {
+        $this->deletePublicUpload($relative);
+    }
+
+    protected function requestExceededPostMax(Request $request): bool
+    {
+        $length = (int) $request->server('CONTENT_LENGTH', 0);
+        $postMax = $this->phpIniBytes((string) ini_get('post_max_size'));
+        if ($length < 1 || $postMax < 1 || $length <= $postMax) {
+            return false;
+        }
+
+        return ! $request->has('name') && ! $request->hasFile('images');
+    }
+
+    protected function phpIniBytes(string $value): int
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return 0;
+        }
+
+        $unit = strtolower(substr($value, -1));
+        $number = (int) $value;
+
+        return match ($unit) {
+            'g' => $number * 1024 * 1024 * 1024,
+            'm' => $number * 1024 * 1024,
+            'k' => $number * 1024,
+            default => (int) $value,
+        };
+    }
+
     public function list(Request $request)
     {
+        $this->rememberAdminListUrl('products');
         // Get the search and filter parameters from the request
         $search = $request->input('search');
         $category_id = $request->input('category_id');
@@ -213,6 +321,7 @@ class ProductController extends Controller
         $minPrice = $request->input('min_price');
         $maxPrice = $request->input('max_price');
         $stock_status = $request->input('stock_status');
+        $highest = $request->input('highest');
 
         // Define the mapping of headers to fields
         $headerMap = [
@@ -229,7 +338,7 @@ class ProductController extends Controller
         ];
 
         // Build the query with filters
-        $query = products::with('category', 'type', 'productItems');
+        $query = products::with('category', 'type', 'productItems', 'productImages');
         
         // Apply search
         if ($search) {
@@ -266,13 +375,18 @@ class ProductController extends Controller
                     $q->where('quantity', '>', 0);
                 });
             } elseif ($stock_status === 'out_of_stock') {
-                $query = $query->where(function ($q) {
-                    $q->whereDoesntHave('productItems')
-                      ->orWhereHas('productItems', function ($q2) {
-                          $q2->where('quantity', '<=', 0);
-                      });
+                $query = $query->whereDoesntHave('productItems', function ($q) {
+                    $q->where('quantity', '>', 0);
                 });
             }
+        }
+
+        if ($highest === '1') {
+            $query = $query->where('is_highest', 1);
+        } elseif ($highest === '0') {
+            $query = $query->where(function ($q) {
+                $q->where('is_highest', 0)->orWhereNull('is_highest');
+            });
         }
 
         // Paginate with appends for filter preservation
@@ -283,24 +397,31 @@ class ProductController extends Controller
             'color' => $color,
             'min_price' => $minPrice,
             'max_price' => $maxPrice,
-            'stock_status' => $stock_status
+            'stock_status' => $stock_status,
+            'highest' => $highest,
         ]);
 
         // Define the headers for the table
-        $headers = ['ID', 'Name', 'Created At', 'Price', 'Sale', 'Type', 'Description', 'Color', 'Category Name', 'Action'];
+        $headers = ['ID', 'Name', 'Qty', 'Created At', 'Price', 'Sale', 'Type', 'Description', 'Color', 'Category Name', 'Action'];
 
         // Prepare the rows by mapping through the types collection
         $rows = $data->map(function ($data) {
+            $image = $data->productImages->first();
+
             return [
                 'ID' => $data->id,
                 'Name' => $data->name,
+                'Qty' => (int) $data->productItems->sum(fn ($item) => (int) $item->quantity),
+                'preview' => $image ? asset('storage/'.$image->images) : null,
+                'preview_name' => $data->name,
                 'Price' => $data->price,
                 'Sale' => $data->sale,
-                'Type' => $data->type->name,
+                'Type' => $data->type->name ?? '—',
                 'Description' => $data->description,
                 'Color' => $data->color,
-                'Category Name' => $data->category->name,
-                'Created At' => $data->created_at->format('m/d/Y'),
+                'Category Name' => $data->category->name ?? '—',
+                'Created At' => $data->created_at?->format('m/d/Y') ?? '',
+                'href' => route('products.edit', $data->id),
                 'is_active' => $data->is_active,
                 'is_highest' => $data->is_highest
 
@@ -326,26 +447,33 @@ class ProductController extends Controller
         // Handle the flash message based on the result
         if ($isDeleted) {
             // Success flash message
-            return redirect()->back()->with('success', 'Record deleted successfully.');
+            return redirect()->back()->with('success', __('admin.record_deleted'));
         } else {
             // Failure flash message
-            return redirect()->back()->with('error', 'Failed to delete the record. Record may not exist.');
+            return redirect()->back()->with('error', __('admin.record_delete_failed'));
         }
     }
-    public function productWebList(Request $request, $id = null)
+    public function productWebList(Request $request, CatalogFilterService $catalogFilters, $id = null)
     {
-        // Get filter parameters from the request
         $search = $request->input('search');
-        $type_id = $request->input('type_id');
-        $color = $request->input('color');
-        $size = $request->input('size');
+        $typeIds = array_slice($this->filterValues($request, 'type_id'), 0, 1);
+        $colors = array_slice($this->filterValues($request, 'color'), 0, 1);
+        $sizes = array_slice($this->filterValues($request, 'size'), 0, 1);
         $minPrice = $request->input('min_price');
         $maxPrice = $request->input('max_price');
-        $stock_status = $request->input('stock_status');
+        $stockStatuses = array_slice(array_values(array_intersect(
+            $this->filterValues($request, 'stock_status'),
+            ['in_stock', 'out_of_stock']
+        )), 0, 1);
         $onSale = $request->boolean('on_sale');
         $sort = $request->input('sort', 'newest');
+        $priceBands = $catalogFilters->priceBands(array_slice($this->filterValues($request, 'price_band'), 0, 1));
+        $priceBand = $priceBands[0] ?? null;
 
-        // Base query for products
+        $queryCategoryIds = array_slice($this->filterValues($request, 'category_id'), 0, 1);
+        $fromPath = $queryCategoryIds === [] && $id;
+        $categoryIds = $fromPath ? [(string) $id] : $queryCategoryIds;
+
         $query = products::with([
             'category',
             'type',
@@ -353,17 +481,27 @@ class ProductController extends Controller
             'productImages',
         ])->sellable();
 
-        // Apply category filter
         $categoryName = null;
-        if ($id) {
-            $categoryName = Category::where('id', $id)->where('is_active', 1)->first();
-            if (! $categoryName) {
+        $categories = collect();
+        if ($categoryIds !== []) {
+            $categories = Category::query()
+                ->whereIn('id', $categoryIds)
+                ->where('is_active', 1)
+                ->get();
+            if ($categories->isEmpty() && $fromPath) {
                 abort(404);
             }
-            $query->where('category_id', $id);
+            if ($categories->isNotEmpty()) {
+                $query->whereIn('category_id', $categories->pluck('id'));
+                $categoryName = $categories->count() === 1 ? $categories->first() : null;
+                if ($fromPath) {
+                    $id = $categories->first()->id;
+                }
+            } elseif ($fromPath) {
+                $id = null;
+            }
         }
 
-        // Apply search filter
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
@@ -372,45 +510,62 @@ class ProductController extends Controller
             app(AnalyticsService::class)->recordSearch($request, $search);
         }
 
-        // Apply type filter
-        if ($type_id) {
-            $query->where('type_id', $type_id);
+        if ($typeIds !== []) {
+            $query->whereIn('type_id', $typeIds);
         }
 
-        // Apply color filter
-        if ($color) {
-            $query->where('color', $color);
+        if ($colors !== []) {
+            $query->whereIn('color', $colors);
         }
 
-        // Apply price range filter
-        if ($minPrice !== null && $minPrice !== '') {
-            $query->where('price', '>=', $minPrice);
-        }
-        if ($maxPrice !== null && $maxPrice !== '') {
-            $query->where('price', '<=', $maxPrice);
+        $boundedBands = array_values(array_filter($priceBands, function ($band) {
+            return ($band['min'] !== null && $band['min'] !== '')
+                || ($band['max'] !== null && $band['max'] !== '');
+        }));
+        if ($priceBands !== []) {
+            $minPrice = null;
+            $maxPrice = null;
+            if ($boundedBands !== []) {
+                $query->where(function ($q) use ($boundedBands) {
+                    foreach ($boundedBands as $band) {
+                        $q->orWhere(function ($inner) use ($band) {
+                            if ($band['min'] !== null && $band['min'] !== '') {
+                                $inner->where('price', '>=', $band['min']);
+                            }
+                            if ($band['max'] !== null && $band['max'] !== '') {
+                                $inner->where('price', '<=', $band['max']);
+                            }
+                        });
+                    }
+                });
+            }
+        } else {
+            if ($minPrice !== null && $minPrice !== '') {
+                $query->where('price', '>=', $minPrice);
+            }
+            if ($maxPrice !== null && $maxPrice !== '') {
+                $query->where('price', '<=', $maxPrice);
+            }
         }
 
-        // Apply size filter
-        if ($size) {
-            $query->whereHas('productItems', function ($q) use ($size) {
-                $q->where('size', $size);
+        if ($sizes !== []) {
+            $query->whereHas('productItems', function ($q) use ($sizes) {
+                $q->whereIn('size', $sizes);
             });
         }
 
-        // Apply stock status filter
-        if ($stock_status) {
-            if ($stock_status === 'in_stock') {
-                $query->whereHas('productItems', function ($q) {
-                    $q->where('quantity', '>', 0);
-                });
-            } elseif ($stock_status === 'out_of_stock') {
-                $query->where(function ($q) {
-                    $q->whereDoesntHave('productItems')
-                      ->orWhereHas('productItems', function ($q2) {
-                          $q2->where('quantity', '<=', 0);
-                      });
-                });
-            }
+        $stock_status = count($stockStatuses) === 1 ? $stockStatuses[0] : null;
+        if ($stock_status === 'in_stock') {
+            $query->whereHas('productItems', function ($q) {
+                $q->where('quantity', '>', 0);
+            });
+        } elseif ($stock_status === 'out_of_stock') {
+            $query->where(function ($q) {
+                $q->whereDoesntHave('productItems')
+                  ->orWhereHas('productItems', function ($q2) {
+                      $q2->where('quantity', '<=', 0);
+                  });
+            });
         }
 
         if ($onSale) {
@@ -423,30 +578,59 @@ class ProductController extends Controller
             default => $query->orderByDesc('is_highest')->orderByDesc('created_at'),
         };
 
-        // Build query string for pagination links
         $queryParams = [
             'search' => $search,
-            'type_id' => $type_id,
-            'color' => $color,
-            'size' => $size,
-            'min_price' => $minPrice,
-            'max_price' => $maxPrice,
-            'stock_status' => $stock_status,
+            'category_id' => $request->has('category_id') ? $categories->pluck('id')->all() : null,
+            'type_id' => $typeIds ?: null,
+            'color' => $colors ?: null,
+            'size' => $sizes ?: null,
+            'min_price' => $priceBands !== [] ? null : $minPrice,
+            'max_price' => $priceBands !== [] ? null : $maxPrice,
+            'price_band' => array_column($priceBands, 'id') ?: null,
+            'stock_status' => $stockStatuses ?: null,
             'on_sale' => $onSale ? '1' : null,
             'sort' => $sort !== 'newest' ? $sort : null,
         ];
 
-        // Sort and paginate
-        $data = $query->paginate(30)
-            ->appends(array_filter($queryParams, fn ($v) => $v !== null && $v !== ''));
+        $data = $query->paginate(40)->appends(array_filter($queryParams, function ($value) {
+            if (is_array($value)) {
+                return $value !== [];
+            }
 
-        $categories = Category::where('is_active', 1)->get();
+            return $value !== null && $value !== '';
+        }));
+
         $types = Type::where('is_active', 1)->get();
-        $colors = products::sellable()->distinct()->pluck('color')->filter()->values();
-        $sizes = productItems::whereHas('products', fn ($q) => $q->sellable())->distinct()->pluck('size')->filter()->values();
         $maxProductPrice = products::sellable()->max('price');
+        $filterBar = $catalogFilters->forStorefront();
+        $type_id = count($typeIds) === 1 ? $typeIds[0] : null;
+        $color = count($colors) === 1 ? $colors[0] : null;
+        $size = count($sizes) === 1 ? $sizes[0] : null;
+        $selectedCategories = $categories;
 
-        return view('product.list', compact('data', 'categories', 'types', 'colors', 'sizes', 'maxProductPrice', 'id', 'categoryName', 'search', 'type_id', 'color', 'size', 'minPrice', 'maxPrice', 'stock_status', 'onSale', 'sort'));
+        return view('product.list', compact(
+            'data', 'types', 'maxProductPrice', 'filterBar', 'priceBand', 'priceBands',
+            'id', 'categoryName', 'selectedCategories', 'search', 'type_id', 'typeIds', 'color', 'colors',
+            'size', 'sizes', 'minPrice', 'maxPrice', 'stock_status', 'stockStatuses', 'onSale', 'sort'
+        ));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function filterValues(Request $request, string $key): array
+    {
+        $value = $request->input($key);
+        if ($value === null || $value === '') {
+            return [];
+        }
+
+        return collect(is_array($value) ? $value : [$value])
+            ->map(fn ($item) => is_scalar($item) ? trim((string) $item) : '')
+            ->filter(fn ($item) => $item !== '')
+            ->unique()
+            ->values()
+            ->all();
     }
 
     protected function relatedProducts(products $product, int $limit = 4)
@@ -481,8 +665,9 @@ class ProductController extends Controller
         $relatedProducts = $this->relatedProducts($product);
         $avgRating = round($product->reviews->avg('rating') ?? 0, 1);
         $reviewCount = $product->reviews->count();
+        $canReview = $this->userCanReviewProduct($product);
 
-        return view('product.show', compact('product', 'relatedProducts', 'avgRating', 'reviewCount', 'metaViewContent'));
+        return view('product.show', compact('product', 'relatedProducts', 'avgRating', 'reviewCount', 'metaViewContent', 'canReview'));
     }
 
     public function productBySlug(string $slug, Request $request, AnalyticsService $analytics)
@@ -502,8 +687,22 @@ class ProductController extends Controller
         $relatedProducts = $this->relatedProducts($product);
         $avgRating = round($product->reviews->avg('rating') ?? 0, 1);
         $reviewCount = $product->reviews->count();
+        $canReview = $this->userCanReviewProduct($product);
 
-        return view('product.show', compact('product', 'relatedProducts', 'avgRating', 'reviewCount', 'metaViewContent'));
+        return view('product.show', compact('product', 'relatedProducts', 'avgRating', 'reviewCount', 'metaViewContent', 'canReview'));
+    }
+
+    protected function userCanReviewProduct(products $product): bool
+    {
+        if (! auth()->check()) {
+            return false;
+        }
+
+        return orders::query()
+            ->where('user_id', auth()->id())
+            ->whereIn('status', OrderStatus::completedValues())
+            ->whereHas('orderItems', fn ($query) => $query->where('products_id', $product->id))
+            ->exists();
     }
 
     protected function trackStorefrontProductView(products $product, Request $request, AnalyticsService $analytics): array
@@ -539,10 +738,10 @@ class ProductController extends Controller
         // Handle the flash message based on the result
         if ($isDeleted) {
             // Success flash message
-            return redirect()->back()->with('success', 'Image deleted successfully.');
+            return redirect()->back()->with('success', __('products.image_deleted'));
         } else {
             // Failure flash message
-            return redirect()->back()->with('error', 'Failed to delete the image. Image may not exist.');
+            return redirect()->back()->with('error', __('products.image_delete_failed'));
         }
 
     }
@@ -551,7 +750,7 @@ class ProductController extends Controller
         $product = products::findOrFail($id);
 
         self::toggleStatus($product);
-        return back()->with('success', 'Status toggled');
+        return back()->with('success', __('admin.status_toggled'));
     }
 
     public function toggleHighestStatus($id)
@@ -559,7 +758,14 @@ class ProductController extends Controller
         $product = products::findOrFail($id);
 
         self::toggleStatus($product, "is_highest");
-        return back()->with('success', 'Status toggled');
+        return back()->with('success', __('admin.status_toggled'));
+    }
+
+    public function clearHighest()
+    {
+        products::query()->where('is_highest', 1)->update(['is_highest' => 0]);
+
+        return back()->with('success', __('products.cleared_highest'));
     }
 
 

@@ -17,6 +17,8 @@ class AdminGuideController extends Controller
 
     public function list(BrandingService $branding)
     {
+        $this->rememberAdminListUrl('guides');
+
         return view('admin.guides.list', [
             'chartUrl' => $branding->sizeChartUrl(),
         ]);
@@ -89,7 +91,7 @@ class AdminGuideController extends Controller
 
             $guide->save();
 
-            return redirect()->route('guides.admin.list')->with('success', __('guides.saved'));
+            return $this->redirectToAdminList($request, 'guides.admin.list', 'guides', $guide->id, __('guides.saved'));
         }
 
         return view('admin.guides.edit', compact('model'));

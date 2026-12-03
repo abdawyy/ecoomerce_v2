@@ -15,8 +15,6 @@ class AdminNav
             'new_guests' => 0,
         ];
 
-        $allowAdminRegister = Route::has('admin.register');
-
         return [
             [
                 'items' => [
@@ -27,11 +25,11 @@ class AdminNav
             [
                 'heading' => 'admin_sidebar.section_operations',
                 'items' => [
-                    self::link('order.list', 'admin_sidebar.order_list', 'bi-cart3', Route::is('order.*'), 'pending_orders', $notify, route('order.list').'?status=Pending'),
+                    self::link('order.list', 'admin_sidebar.order_list', 'bi-cart3', Route::is('order.*'), 'pending_orders', $notify),
                     self::link('admin.contact.list', 'admin_sidebar.messages_list', 'bi-envelope', Route::is('admin.contact.*'), 'unread_messages', $notify, null, 'danger'),
                     self::collapse('customers-nav', 'admin_sidebar.customers', 'bi-people', Route::is('users.*') || Route::is('admin.guest.*'), [
-                        self::child('users.list', 'admin_sidebar.user_list', Route::is('users.*'), 'new_users', $notify, 'info'),
-                        self::child('admin.guest.list', 'admin_sidebar.guest_list', Route::is('admin.guest.*'), 'new_guests', $notify, 'info'),
+                        self::child('users.list', 'admin_sidebar.user_list', Route::is('users.*'), 'new_users', $notify, 'info', route('users.list').'?new=1'),
+                        self::child('admin.guest.list', 'admin_sidebar.guest_list', Route::is('admin.guest.*'), 'new_guests', $notify, 'info', route('admin.guest.list').'?new=1'),
                     ]),
                 ],
             ],
@@ -40,15 +38,15 @@ class AdminNav
                 'items' => [
                     self::collapse('products-nav', 'admin_sidebar.products', 'bi-box-seam', Route::is('products.*'), [
                         self::child('products.list', 'admin_sidebar.view_products', Route::is('products.list')),
-                        self::child('products.edit', 'admin_sidebar.add_product', Route::is('products.edit')),
+                        self::child('products.edit', 'admin_sidebar.add_product', Route::is('products.edit'), null, [], 'warning', AdminListReturn::addUrl('products.edit', 'products')),
                     ]),
                     self::collapse('categories-nav', 'admin_sidebar.categories', 'bi-tags', Route::is('categories.*'), [
                         self::child('categories.list', 'admin_sidebar.view_categories', Route::is('categories.list')),
-                        self::child('categories.edit', 'admin_sidebar.add_category', Route::is('categories.edit')),
+                        self::child('categories.edit', 'admin_sidebar.add_category', Route::is('categories.edit'), null, [], 'warning', AdminListReturn::addUrl('categories.edit', 'categories')),
                     ]),
                     self::collapse('discount-nav', 'admin_sidebar.discount_codes', 'bi-percent', Route::is('discountCodes.*'), [
                         self::child('discountCodes.list', 'admin_sidebar.view_discount_codes', Route::is('discountCodes.list')),
-                        self::child('discountCodes.edit', 'admin_sidebar.add_discount_code', Route::is('discountCodes.edit')),
+                        self::child('discountCodes.edit', 'admin_sidebar.add_discount_code', Route::is('discountCodes.edit'), null, [], 'warning', AdminListReturn::addUrl('discountCodes.edit', 'discountCodes')),
                         self::child('discountCodes.freeShipping', 'admin_sidebar.free_shipping', Route::is('discountCodes.freeShipping')),
                     ]),
                 ],
@@ -57,25 +55,27 @@ class AdminNav
                 'heading' => 'admin_sidebar.section_store',
                 'items' => [
                     self::link('admin.settings.branding', 'admin_sidebar.branding', 'bi-palette', Route::is('admin.settings.branding')),
+                    self::link('admin.homeCards.edit', 'admin_sidebar.home_cards', 'bi-grid-3x2-gap', Route::is('admin.homeCards.*')),
                     self::link('admin.settings.seo', 'seo.title', 'bi-search', Route::is('admin.settings.seo')),
-                    self::link('guides.admin.list', 'admin_sidebar.guides', 'bi-rulers', Route::is('guides.admin.*')),
+                    self::link('guides.admin.list', 'admin_sidebar.guides', 'bi-journal-text', Route::is('guides.admin.*')),
+                    self::link('admin.catalogFilters.edit', 'admin_sidebar.catalog_filters', 'bi-funnel', Route::is('admin.catalogFilters.*')),
                     self::collapse('cities-nav', 'admin_sidebar.cities', 'bi-geo-alt', Route::is('cities.*'), [
                         self::child('cities.list', 'admin_sidebar.view_cities', Route::is('cities.list')),
-                        self::child('cities.edit', 'admin_sidebar.add_city', Route::is('cities.edit')),
+                        self::child('cities.edit', 'admin_sidebar.add_city', Route::is('cities.edit'), null, [], 'warning', AdminListReturn::addUrl('cities.edit', 'cities')),
                     ]),
                     self::collapse('types-nav', 'admin_sidebar.types', 'bi-layers', Route::is('type.*'), [
                         self::child('type.list', 'admin_sidebar.view_types', Route::is('type.list')),
-                        self::child('type.edit', 'admin_sidebar.add_type', Route::is('type.edit')),
+                        self::child('type.edit', 'admin_sidebar.add_type', Route::is('type.edit'), null, [], 'warning', AdminListReturn::addUrl('type.edit', 'types')),
                     ]),
                 ],
             ],
             [
                 'heading' => 'admin_sidebar.section_system',
                 'items' => [
-                    self::collapse('admins-nav', 'admin_sidebar.admins', 'bi-shield-lock', Route::is('admin.list') || ($allowAdminRegister && Route::is('admin.register')), array_filter([
+                    self::collapse('admins-nav', 'admin_sidebar.admins', 'bi-shield-lock', Route::is('admin.list') || Route::is('admin.create') || Route::is('admin.edit'), [
                         self::child('admin.list', 'admin_sidebar.view_admins', Route::is('admin.list')),
-                        $allowAdminRegister ? self::child('admin.register', 'admin_sidebar.add_admin', Route::is('admin.register')) : null,
-                    ])),
+                        self::child('admin.create', 'admin_sidebar.add_admin', Route::is('admin.create'), null, [], 'warning', AdminListReturn::addUrl('admin.create', 'admins')),
+                    ]),
                 ],
             ],
         ];
@@ -98,6 +98,7 @@ class AdminNav
             'icon' => $icon,
             'active' => $active,
             'badge' => $badgeKey ? ($notify[$badgeKey] ?? 0) : 0,
+            'badge_key' => $badgeKey,
             'badge_variant' => $badgeVariant,
             'url' => $url ?? route($route),
         ];
@@ -109,14 +110,17 @@ class AdminNav
         bool $active,
         ?string $badgeKey = null,
         array $notify = [],
-        string $badgeVariant = 'warning'
+        string $badgeVariant = 'warning',
+        ?string $url = null
     ): array {
         return [
             'route' => $route,
             'label' => $labelKey,
             'active' => $active,
             'badge' => $badgeKey ? ($notify[$badgeKey] ?? 0) : 0,
+            'badge_key' => $badgeKey,
             'badge_variant' => $badgeVariant,
+            'url' => $url ?? route($route),
         ];
     }
 
@@ -140,8 +144,6 @@ class AdminNav
     public static function notificationTotal(array $notify): int
     {
         return (int) ($notify['pending_orders'] ?? 0)
-            + (int) ($notify['unread_messages'] ?? 0)
-            + (int) ($notify['new_users'] ?? 0)
-            + (int) ($notify['new_guests'] ?? 0);
+            + (int) ($notify['unread_messages'] ?? 0);
     }
 }

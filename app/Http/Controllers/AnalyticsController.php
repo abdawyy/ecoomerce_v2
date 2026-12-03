@@ -10,8 +10,11 @@ use Illuminate\Support\Facades\Schema;
 
 class AnalyticsController extends Controller
 {
+    use \App\Traits\Apptraits;
+
     public function index(Request $request, AnalyticsService $analytics)
     {
+        $this->rememberAdminListUrl('analytics');
         [$start, $end] = $analytics->parseDateRange(
             $request->get('range', 'last_30'),
             $request->get('from'),
@@ -53,6 +56,20 @@ class AnalyticsController extends Controller
             'salesByWeekday' => $analytics->salesByWeekday($start, $end),
             'paymentMethods' => $analytics->paymentMethodBreakdown($start, $end),
         ]);
+    }
+
+    public function pingPresence(Request $request, AnalyticsService $analytics)
+    {
+        $analytics->touchPresence($request, heartbeat: true);
+
+        return response()->noContent();
+    }
+
+    public function leavePresence(Request $request, AnalyticsService $analytics)
+    {
+        $analytics->leavePresence($request);
+
+        return response()->noContent();
     }
 
     public function live(AnalyticsService $analytics)
