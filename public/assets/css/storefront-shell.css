@@ -1779,6 +1779,20 @@ a.checkout-step-link:hover .checkout-step-label {
     inset-inline-end: max(6px, calc(var(--collection-gutter) - 8px));
 }
 
+@media (max-width: 767.98px) {
+    .collection-carousel-wrap {
+        --collection-gutter: max(3.5rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    }
+
+    .collection-ctrl-prev {
+        inset-inline-start: 6px;
+    }
+
+    .collection-ctrl-next {
+        inset-inline-end: 6px;
+    }
+}
+
 [dir="rtl"] .collection-ctrl-prev .bi,
 [dir="rtl"] .collection-ctrl-next .bi {
     transform: scaleX(-1);
