@@ -94,5 +94,6 @@
         };
     </script>
     <script src="{{ asset('assets/js/storefront-presence.js') }}?v={{ filemtime(public_path('assets/js/storefront-presence.js')) }}"></script>
+    <script src="{{ asset('assets/js/storefront-navbar.js') }}?v={{ filemtime(public_path('assets/js/storefront-navbar.js')) }}"></script>
 </body>
 </html>
