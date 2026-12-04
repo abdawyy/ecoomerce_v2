@@ -11,6 +11,8 @@ class OrderStatusTest extends TestCase
     {
         $this->assertSame(OrderStatus::PENDING, OrderStatus::normalize('pending'));
         $this->assertSame(OrderStatus::PROCESSING, OrderStatus::normalize('processing'));
+        $this->assertSame(OrderStatus::PROCESSING, OrderStatus::normalize('Confirm Order'));
+        $this->assertSame('Confirm Order', OrderStatus::PROCESSING);
         $this->assertSame(OrderStatus::OUT_FOR_DELIVERY, OrderStatus::normalize('out_for_delivery'));
         $this->assertSame(OrderStatus::OUT_FOR_DELIVERY, OrderStatus::normalize('out for delivery'));
         $this->assertSame(OrderStatus::COMPLETED, OrderStatus::normalize('completed'));

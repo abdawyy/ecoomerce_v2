@@ -5,7 +5,7 @@
     $normalized = strtolower($canonical);
     $variant = match ($normalized) {
         'completed' => 'success',
-        'processing' => 'info',
+        'confirm order', 'processing' => 'info',
         'out for delivery' => 'primary',
         'cancelled' => 'secondary',
         default => 'warning',

@@ -483,6 +483,14 @@ class AdminController extends Controller
 
         $result = app(OrderStatusNotifier::class)->notify($order, $from, $to);
 
+        if ($to === OrderStatus::PROCESSING) {
+            try {
+                app(BostaLogistics::class)->createForOrder($order->fresh());
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         if ($to === OrderStatus::CANCELLED) {
             try {
                 app(BostaLogistics::class)->cancel($order->fresh());

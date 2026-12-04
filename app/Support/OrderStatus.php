@@ -6,7 +6,7 @@ class OrderStatus
 {
     public const PENDING = 'Pending';
 
-    public const PROCESSING = 'Processing';
+    public const PROCESSING = 'Confirm Order';
 
     public const OUT_FOR_DELIVERY = 'Out for delivery';
 
@@ -32,7 +32,7 @@ class OrderStatus
         $value = preg_replace('/\s+/', ' ', $value) ?? $value;
 
         return match ($value) {
-            'processing' => self::PROCESSING,
+            'processing', 'confirm order' => self::PROCESSING,
             'out for delivery', 'outfordelivery' => self::OUT_FOR_DELIVERY,
             'completed', 'complete', 'complate' => self::COMPLETED,
             'cancelled', 'canceled', 'cancel' => self::CANCELLED,
@@ -44,7 +44,7 @@ class OrderStatus
     {
         return match (self::normalize($status)) {
             self::OUT_FOR_DELIVERY => 'Out_for_delivery',
-            self::PROCESSING => 'Processing',
+            self::PROCESSING => 'Confirm_Order',
             self::COMPLETED => 'Completed',
             self::CANCELLED => 'Cancelled',
             default => 'Pending',
@@ -70,7 +70,7 @@ class OrderStatus
     {
         return [
             self::PENDING, 'pending',
-            self::PROCESSING, 'processing',
+            self::PROCESSING, 'processing', 'confirm order',
             self::OUT_FOR_DELIVERY, 'out for delivery', 'out_for_delivery',
         ];
     }
@@ -80,7 +80,7 @@ class OrderStatus
         return match (self::normalize($status)) {
             self::CANCELLED => [self::CANCELLED, 'cancelled', 'canceled', 'cancel'],
             self::COMPLETED => [self::COMPLETED, 'completed', 'complete', 'complate'],
-            self::PROCESSING => [self::PROCESSING, 'processing'],
+            self::PROCESSING => [self::PROCESSING, 'processing', 'Confirm Order', 'confirm order'],
             self::OUT_FOR_DELIVERY => [self::OUT_FOR_DELIVERY, 'out for delivery', 'out_for_delivery'],
             default => [self::PENDING, 'pending'],
         };
@@ -93,6 +93,6 @@ class OrderStatus
 
     public static function validationRule(): string
     {
-        return 'required|string|in:Pending,Processing,Out for delivery,Completed,Cancelled,pending,processing,out for delivery,out_for_delivery,completed,complete,complate,cancelled,canceled,cancel';
+        return 'required|string|in:Pending,Confirm Order,Processing,Out for delivery,Completed,Cancelled,pending,confirm order,processing,out for delivery,out_for_delivery,completed,complete,complate,cancelled,canceled,cancel';
     }
 }

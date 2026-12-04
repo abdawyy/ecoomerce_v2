@@ -41,6 +41,9 @@
         <tr>
             <td align="{{ $align }}" style="padding:12px 0;border-bottom:1px solid #efe8dc;font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1b2740;">
                 <strong>{{ $item->product->name ?? '—' }}</strong><br>
+                @if ($code = $item->skuWithSize())
+                    <span style="color:#6b645b;">{{ $code }}</span><br>
+                @endif
                 <span style="color:#6b645b;">{{ __('email.size_qty', ['size' => $item->size ?: '—', 'qty' => $item->quantity ?? 0]) }}</span>
             </td>
             <td align="{{ $end }}" valign="top" style="padding:12px 0 12px 12px;border-bottom:1px solid #efe8dc;font-family:Tahoma,Arial,sans-serif;font-size:14px;color:#1b2740;white-space:nowrap;">

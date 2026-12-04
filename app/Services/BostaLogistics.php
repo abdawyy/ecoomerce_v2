@@ -15,9 +15,8 @@ class BostaLogistics
     public function createForOrder(orders $order): void
     {
         if ($this->fulfillment->canFulfill($order)) {
-            $this->fulfillment->createForOrder($order);
-            $order->refresh();
-            if (filled($order->bosta_delivery_id) || filled($order->bosta_tracking_number)) {
+            $outcome = $this->fulfillment->createForOrder($order);
+            if ($outcome !== BostaFulfillmentService::OUTCOME_REJECTED) {
                 return;
             }
         }

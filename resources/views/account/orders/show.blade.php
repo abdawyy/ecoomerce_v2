@@ -57,7 +57,12 @@
                         <tbody>
                             @foreach ($order->orderItems as $item)
                                 <tr>
-                                    <td>{{ $item->product->name ?? '—' }}</td>
+                                    <td>
+                                        {{ $item->product->name ?? '—' }}
+                                        @if ($code = $item->skuWithSize())
+                                            <div class="small text-muted">{{ $code }}</div>
+                                        @endif
+                                    </td>
                                     <td>{{ $item->size ?? '—' }}</td>
                                     <td>{{ $item->quantity }}</td>
                                     <td class="fw-semibold">{{ number_format($item->price, 2) }} {{ __('account.currency') }}</td>

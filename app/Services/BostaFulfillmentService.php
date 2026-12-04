@@ -13,6 +13,16 @@ class BostaFulfillmentService
 {
     public const ID_PREFIX = 'ff:';
 
+    public const OUTCOME_CREATED = 'created';
+
+    public const OUTCOME_REJECTED = 'rejected';
+
+    public const OUTCOME_UNCERTAIN = 'uncertain';
+
+    public const OUTCOME_AREA = 'area';
+
+    protected ?string $zoneProblem = null;
+
     public function canFulfill(orders $order): bool
     {
         if ($this->apiKey() === '' || ! $this->columnsReady()) {
@@ -25,7 +35,7 @@ class BostaFulfillmentService
         }
 
         foreach ($order->orderItems as $item) {
-            $sku = $this->skuCode($item->product?->sku);
+            $sku = $item->skuWithSize();
             if ($sku === '') {
                 return false;
             }
@@ -40,13 +50,15 @@ class BostaFulfillmentService
         return true;
     }
 
-    public function createForOrder(orders $order): void
+    public function createForOrder(orders $order): string
     {
         try {
-            $this->performCreate($order);
+            return $this->performCreate($order);
         } catch (\Throwable $e) {
             report($e);
-            $this->safeRemember($order, 'Bosta fulfillment is unavailable. The order was not sent.');
+            $this->safeRemember($order, 'Bosta fulfillment result is unclear. A second shipment was not created.');
+
+            return self::OUTCOME_UNCERTAIN;
         }
     }
 
@@ -72,61 +84,65 @@ class BostaFulfillmentService
         return $id !== '' ? $id : null;
     }
 
-    protected function performCreate(orders $order): void
+    protected function performCreate(orders $order): string
     {
-        if (! $this->columnsReady()) {
-            return;
+        if (! $this->columnsReady() || $this->apiKey() === '') {
+            return self::OUTCOME_REJECTED;
         }
 
         $order->refresh();
         if (filled($order->bosta_delivery_id) || filled($order->bosta_tracking_number)) {
-            return;
-        }
-
-        if ($this->apiKey() === '') {
-            return;
+            return self::OUTCOME_CREATED;
         }
 
         $order->loadMissing(['orderItems.product', 'user', 'guestUser', 'address', 'cities', 'payments']);
         $payload = $this->payload($order);
         if ($payload === null) {
+            if ($this->zoneProblem === 'area') {
+                $this->rememberError($order, 'The area does not match a Bosta district. Correct the area before fulfillment.');
+
+                return self::OUTCOME_AREA;
+            }
+
             $this->rememberError($order, 'Bosta fulfillment address or items are incomplete.');
 
-            return;
+            return self::OUTCOME_REJECTED;
         }
 
         try {
             $response = $this->client()->post($this->endpoint('/orders'), $payload);
         } catch (\Throwable $e) {
             Log::warning('Bosta fulfillment create failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
-            $this->rememberError($order, 'Bosta fulfillment is unavailable. The order was not sent.');
+            $this->rememberError($order, 'Bosta fulfillment result is unclear. A second shipment was not created.');
 
-            return;
+            return self::OUTCOME_UNCERTAIN;
         }
 
         if ($response->status() === 429 || $response->serverError()) {
-            $this->rememberError($order, 'Bosta fulfillment is unavailable (HTTP '.$response->status().').');
+            $this->rememberError($order, 'Bosta fulfillment result is unclear. A second shipment was not created.');
 
-            return;
+            return self::OUTCOME_UNCERTAIN;
         }
 
         if (! $response->successful()) {
             $this->rememberError($order, $this->rejectedMessage($response));
 
-            return;
+            return self::OUTCOME_REJECTED;
         }
 
         $id = data_get($response->json(), 'data.order.id') ?? data_get($response->json(), 'data.id');
         if ($id === null || $id === '') {
-            $this->rememberError($order, 'Bosta fulfillment returned an unreadable response.');
+            $this->rememberError($order, 'Bosta fulfillment result is unclear. A second shipment was not created.');
 
-            return;
+            return self::OUTCOME_UNCERTAIN;
         }
 
         $order->forceFill([
             'bosta_delivery_id' => self::ID_PREFIX.$id,
             'bosta_error' => null,
         ])->save();
+
+        return self::OUTCOME_CREATED;
     }
 
     protected function performCancel(orders $order): void
@@ -162,8 +178,9 @@ class BostaFulfillmentService
     protected function payload(orders $order): ?array
     {
         $items = [];
+        $this->zoneProblem = null;
         foreach ($order->orderItems as $item) {
-            $sku = $this->skuCode($item->product?->sku);
+            $sku = $item->skuWithSize();
             if ($sku === '') {
                 return null;
             }
@@ -185,12 +202,7 @@ class BostaFulfillmentService
         $method = (string) ($order->payments->sortByDesc('id')->first()?->payment_method ?? 'cash');
         $cod = $method === 'instapay' ? '0' : (string) (int) round((float) $order->total_amount);
         $token = (string) config('services.bosta.webhook_token');
-        $webhook = route('webhooks.bosta-fulfillment');
-        if ($token !== '') {
-            $webhook .= (str_contains($webhook, '?') ? '&' : '?').'token='.urlencode($token);
-        }
-
-        return [
+        $payload = [
             'orderAlias' => 'order-'.$order->id,
             'uniqueOrderReference' => (string) $order->id,
             'type' => 'FORWARD',
@@ -212,13 +224,40 @@ class BostaFulfillmentService
             ],
             'externalPlatform' => [
                 'platform' => 'custom_api',
-                'webhookUrl' => $webhook,
+                'webhookUrl' => route('webhooks.bosta-fulfillment'),
             ],
         ];
+        if ($token !== '') {
+            $payload['webhookCustomHeaders'] = [
+                'X-Bosta-Token' => $token,
+            ];
+        }
+
+        return $payload;
+    }
+
+    public function areaCorrectionMessage(string $cityName, string $area): ?string
+    {
+        if ($this->apiKey() === '') {
+            return null;
+        }
+
+        $zones = $this->zones();
+        if ($zones === []) {
+            return null;
+        }
+
+        $city = $this->matchCity($zones, $cityName);
+        if ($city === null || $this->matchDistrict($city, $area) !== null) {
+            return null;
+        }
+
+        return __('checkout.area_mismatch');
     }
 
     protected function resolveZone(orders $order): ?array
     {
+        $this->zoneProblem = 'missing';
         $cityName = trim((string) ($order->cities?->name ?? ''));
         if ($cityName === '' && $order->address) {
             $cityName = trim((string) $order->address->cityName());
@@ -227,57 +266,72 @@ class BostaFulfillmentService
             return null;
         }
 
-        $area = trim((string) ($order->address?->country ?? ''));
-        $zones = $this->zones();
-        $match = null;
-        foreach ($zones as $city) {
-            $names = [
-                strtolower((string) ($city['cityName'] ?? '')),
-                strtolower((string) ($city['cityOtherName'] ?? '')),
-            ];
-            if (! in_array(strtolower($cityName), $names, true)) {
-                continue;
-            }
-            $match = $city;
-            break;
-        }
+        $match = $this->matchCity($this->zones(), $cityName);
         if (! is_array($match)) {
             return null;
         }
 
-        $districts = $match['districts'] ?? [];
-        $picked = null;
-        if ($area !== '') {
-            foreach ($districts as $district) {
-                $labels = [
-                    strtolower((string) ($district['districtName'] ?? '')),
-                    strtolower((string) ($district['districtOtherName'] ?? '')),
-                    strtolower((string) ($district['zoneName'] ?? '')),
-                ];
-                if (in_array(strtolower($area), $labels, true)) {
-                    $picked = $district;
-                    break;
-                }
-            }
-        }
+        $picked = $this->matchDistrict($match, trim((string) ($order->address?->country ?? '')));
         if ($picked === null) {
-            foreach ($districts as $district) {
-                if (! empty($district['dropOffAvailability'])) {
-                    $picked = $district;
-                    break;
-                }
-            }
-        }
-        $picked = $picked ?? ($districts[0] ?? null);
-        if (! is_array($picked) || empty($picked['districtId'])) {
+            $this->zoneProblem = 'area';
+
             return null;
         }
+
+        $this->zoneProblem = null;
 
         return [
             'cityName' => (string) ($match['cityName'] ?? $cityName),
             'cityId' => (string) ($match['cityId'] ?? ''),
             'districtId' => (string) $picked['districtId'],
         ];
+    }
+
+    protected function matchCity(array $zones, string $cityName): ?array
+    {
+        $needle = strtolower(trim($cityName));
+        if ($needle === '') {
+            return null;
+        }
+
+        foreach ($zones as $city) {
+            if (! is_array($city)) {
+                continue;
+            }
+            $names = [
+                strtolower((string) ($city['cityName'] ?? '')),
+                strtolower((string) ($city['cityOtherName'] ?? '')),
+            ];
+            if (in_array($needle, $names, true)) {
+                return $city;
+            }
+        }
+
+        return null;
+    }
+
+    protected function matchDistrict(array $city, string $area): ?array
+    {
+        $needle = strtolower(trim($area));
+        if ($needle === '') {
+            return null;
+        }
+
+        foreach ($city['districts'] ?? [] as $district) {
+            if (! is_array($district) || empty($district['districtId'])) {
+                continue;
+            }
+            $labels = [
+                strtolower((string) ($district['districtName'] ?? '')),
+                strtolower((string) ($district['districtOtherName'] ?? '')),
+                strtolower((string) ($district['zoneName'] ?? '')),
+            ];
+            if (in_array($needle, $labels, true)) {
+                return $district;
+            }
+        }
+
+        return null;
     }
 
     protected function zones(): array
@@ -307,11 +361,6 @@ class BostaFulfillmentService
         $data = $response->json('data');
 
         return is_array($data) ? $data : null;
-    }
-
-    protected function skuCode(mixed $sku): string
-    {
-        return strtolower(trim((string) $sku));
     }
 
     protected function client()

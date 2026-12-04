@@ -206,9 +206,11 @@ class BostaService
         $lines = [];
 
         foreach ($order->orderItems as $item) {
-            $size = preg_replace('/\s+/', '', trim((string) $item->size)) ?: 'NA';
-            $sku = trim((string) ($item->product?->sku ?? ''));
-            $code = $sku !== '' ? $sku.'-'.$size : 'P'.$item->products_id.'-'.$size;
+            $code = $item->skuWithSize();
+            if ($code === '') {
+                $size = preg_replace('/\s+/', '', trim((string) $item->size));
+                $code = 'P'.$item->products_id.'-'.(($size === null || $size === '') ? 'NA' : $size);
+            }
             $lines[] = $code.' x'.max(1, (int) $item->quantity);
         }
 

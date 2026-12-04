@@ -29,12 +29,9 @@ class BostaFulfillmentWebhookController extends Controller
     protected function authorized(Request $request): bool
     {
         $expected = (string) config('services.bosta.webhook_token');
-        if ($expected === '') {
-            return true;
-        }
+        $given = (string) $request->header('X-Bosta-Token', '');
 
-        $given = (string) $request->query('token', $request->header('X-Bosta-Token', ''));
-        if (strlen($expected) !== strlen($given)) {
+        if ($expected === '' || strlen($expected) !== strlen($given)) {
             return false;
         }
 
@@ -45,33 +42,63 @@ class BostaFulfillmentWebhookController extends Controller
     {
         $payload = json_decode($request->getContent(), true);
         if (! is_array($payload) || $payload === []) {
+            Log::warning('Bosta fulfillment webhook payload is not usable JSON.');
+
             return;
         }
 
-        $reference = (string) ($payload['uniqueOrderReference'] ?? $payload['orderAlias'] ?? '');
-        $order = null;
-        if (ctype_digit($reference)) {
-            $order = orders::query()->whereKey((int) $reference)->first();
+        $id = trim((string) ($payload['id'] ?? ''));
+        if ($id === '') {
+            Log::warning('Bosta fulfillment webhook is missing the shipment id.');
+
+            return;
         }
-        if (! $order && isset($payload['id'])) {
-            $order = orders::query()
-                ->where('bosta_delivery_id', BostaFulfillmentService::ID_PREFIX.$payload['id'])
-                ->orWhere('bosta_delivery_id', (string) $payload['id'])
-                ->first();
-        }
+
+        $order = orders::query()
+            ->where('bosta_delivery_id', BostaFulfillmentService::ID_PREFIX.$id)
+            ->first();
         if (! $order) {
             Log::warning('Bosta fulfillment webhook order was not found.');
 
             return;
         }
 
-        $tracking = (string) ($payload['trackingNumber'] ?? '');
-        if ($tracking !== '') {
+        $reference = (string) ($payload['uniqueOrderReference'] ?? '');
+        if ($reference !== '' && ctype_digit($reference) && (int) $reference !== (int) $order->id) {
+            Log::warning('Bosta fulfillment webhook reference does not match the order.', [
+                'order_id' => $order->id,
+            ]);
+
+            return;
+        }
+
+        $tracking = trim((string) ($payload['trackingNumber'] ?? ''));
+        $stored = trim((string) $order->bosta_tracking_number);
+        if ($stored !== '') {
+            if ($tracking === '' || strlen($stored) !== strlen($tracking) || ! hash_equals($stored, $tracking)) {
+                Log::warning('Bosta fulfillment webhook tracking number does not match the order.', [
+                    'order_id' => $order->id,
+                ]);
+
+                return;
+            }
+        } elseif ($tracking === '') {
+            Log::warning('Bosta fulfillment webhook is missing the tracking number.', [
+                'order_id' => $order->id,
+            ]);
+
+            return;
+        } else {
             $order->forceFill(['bosta_tracking_number' => $tracking])->save();
         }
 
         $target = $this->statusFor($payload['status'] ?? null);
         if ($target === null) {
+            Log::info('Bosta fulfillment webhook status was ignored.', [
+                'order_id' => $order->id,
+                'status' => $payload['status'] ?? null,
+            ]);
+
             return;
         }
 
@@ -91,15 +118,12 @@ class BostaFulfillmentWebhookController extends Controller
     protected function statusFor(mixed $status): ?string
     {
         $value = strtolower(str_replace(['-', '_'], ' ', trim((string) $status)));
+        $value = preg_replace('/\s+/', ' ', $value) ?? $value;
 
-        if (str_contains($value, 'complete') || (str_contains($value, 'deliver') && ! str_contains($value, 'out'))) {
-            return OrderStatus::COMPLETED;
-        }
-
-        if (str_contains($value, 'out for delivery') || str_contains($value, 'dispatch') || str_contains($value, 'transit')) {
-            return OrderStatus::OUT_FOR_DELIVERY;
-        }
-
-        return null;
+        return match ($value) {
+            'out for delivery' => OrderStatus::OUT_FOR_DELIVERY,
+            'delivered', 'completed' => OrderStatus::COMPLETED,
+            default => null,
+        };
     }
 }

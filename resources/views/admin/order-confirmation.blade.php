@@ -126,8 +126,8 @@
             <select name="status" id="status" class="form-control">
                 <option value="Pending" {{ $order->status == 'Pending' ? 'selected' : '' }}>Pending
                 </option>
-                <option value="Processing" {{ $order->status == 'Processing' ? 'selected' : '' }}>
-                    Processing</option>
+                <option value="Confirm Order" {{ $order->status == 'Confirm Order' ? 'selected' : '' }}>
+                    Confirm Order</option>
                 <option value="Completed" {{ $order->status == 'Completed' ? 'selected' : '' }}>
                     Completed
                 </option>

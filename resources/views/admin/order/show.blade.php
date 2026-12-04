@@ -83,7 +83,12 @@
                     @forelse ($order->orderItems as $item)
                         <tr>
                             <td>{{ $item->products_id  }}</td>
-                            <td>{{ $item->product->name ?? 'N/A' }}</td>
+                            <td>
+                                {{ $item->product->name ?? 'N/A' }}
+                                @if ($code = $item->skuWithSize())
+                                    <div class="small text-muted">{{ $code }}</div>
+                                @endif
+                            </td>
                             <td>{{ $item->size ?? 'N/A' }}</td>
                             <td>{{ $item->quantity ?? 0 }}</td>
                             <td>

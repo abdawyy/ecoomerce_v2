@@ -15,7 +15,7 @@ use App\Models\shoppingCart;
 use App\Rules\ValidPromoCode;
 use App\Services\PdfService;
 use App\Services\AnalyticsService;
-use App\Services\BostaLogistics;
+use App\Services\BostaFulfillmentService;
 use App\Services\MetaPixelService;
 use App\Services\ShippingService;
 use App\Support\InvoiceDownload;
@@ -153,7 +153,17 @@ class CheckoutController extends Controller
             'address_line1' => 'required|string|max:255',
             'address_line2' => 'nullable|string|max:255',
             'city' => ['required', 'integer', Cities::activeIdRule()],
-            'country' => 'nullable|string|max:100',
+            'country' => ['nullable', 'string', 'max:100', function (string $attribute, mixed $value, \Closure $fail) {
+                $city = Cities::query()->where('id', request()->input('city'))->where('is_active', 1)->first();
+                if (! $city) {
+                    return;
+                }
+
+                $message = app(BostaFulfillmentService::class)->areaCorrectionMessage((string) $city->name, (string) $value);
+                if ($message !== null) {
+                    $fail($message);
+                }
+            }],
             'phone_number' => ['required', 'string', 'regex:/^01[0125][0-9]{8}$/'],
             'promo_code' => ['nullable', 'string', 'max:50', new ValidPromoCode],
         ];
@@ -416,11 +426,6 @@ class CheckoutController extends Controller
                 report($e);
             }
 
-            try {
-                app(BostaLogistics::class)->createForOrder($order);
-            } catch (\Throwable $e) {
-                report($e);
-            }
         }
 
         return redirect()->route('checkout.receipt', $orderId);

@@ -37,4 +37,19 @@ class orderItems extends Model
     {
         return $this->belongsTo(productItems::class, 'size_id');
     }
+
+    public function skuWithSize(): string
+    {
+        $sku = trim((string) ($this->product?->sku ?? ''));
+        if ($sku === '') {
+            return '';
+        }
+
+        $size = preg_replace('/\s+/', '', trim((string) $this->size));
+        if ($size === null || $size === '') {
+            $size = 'NA';
+        }
+
+        return $sku.'-'.$size;
+    }
 }

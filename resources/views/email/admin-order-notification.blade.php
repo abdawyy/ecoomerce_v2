@@ -36,6 +36,9 @@
         <tr>
             <td align="left" style="padding:10px 0;border-bottom:1px solid #efe8dc;font-family:Tahoma,Arial,sans-serif;font-size:14px;color:#1b2740;">
                 <strong>{{ $item->product->name ?? '—' }}</strong><br>
+                @if ($code = $item->skuWithSize())
+                    <span style="color:#6b645b;">{{ $code }}</span><br>
+                @endif
                 <span style="color:#6b645b;">{{ $item->size ?: '—' }} · {{ $item->quantity ?? 0 }}</span>
             </td>
             <td align="right" valign="top" style="padding:10px 0;border-bottom:1px solid #efe8dc;font-family:Tahoma,Arial,sans-serif;font-size:14px;color:#1b2740;white-space:nowrap;">

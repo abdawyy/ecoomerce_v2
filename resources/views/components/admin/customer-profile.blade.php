@@ -122,7 +122,7 @@
                                                 @php
                                                     $statusClass = match (strtolower(\App\Support\OrderStatus::normalize($order->status))) {
                                                         'completed' => 'success',
-                                                        'processing' => 'info',
+                                                        'confirm order', 'processing' => 'info',
                                                         'out for delivery' => 'primary',
                                                         'cancelled' => 'secondary',
                                                         default => 'warning text-dark',
