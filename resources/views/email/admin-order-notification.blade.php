@@ -52,6 +52,8 @@
     </tr>
 </table>
 
+@include('email.partials.payment-method', ['order' => $order])
+
 @if (!empty($invoiceUrl))
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 12px;">
         <tr>

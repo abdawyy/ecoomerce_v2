@@ -183,8 +183,13 @@ class BostaIntegrationTest extends TestCase
         $this->assertStringContainsString('unavailable', (string) $order->bosta_error);
 
         $loaded = $order->fresh(['orderItems.product', 'user', 'guestUser', 'address', 'cities', 'payments', 'discountCodes']);
-        $this->assertStringContainsString('TL-00012-M', (new OrderConfirmationMail($loaded))->render());
+        $confirmation = (new OrderConfirmationMail($loaded))->render();
+        $this->assertStringContainsString('TL-00012-M', $confirmation);
+        $this->assertStringContainsString('Cash', $confirmation);
+        $this->assertStringNotContainsString('We will contact you on WhatsApp to complete your Instapay payment.', $confirmation);
         $this->assertStringContainsString('TL-00012-M', (new AdminOrderNotificationMail($loaded))->render());
+        $this->assertStringContainsString('Cash', (new AdminOrderNotificationMail($loaded))->render());
+        $this->assertStringContainsString('Cash', (new OrderStatusUpdatedMail($loaded))->render());
 
         $this->actingAs($user)
             ->get(route('account.orders.show', $order->id))
@@ -244,6 +249,14 @@ class BostaIntegrationTest extends TestCase
         $order->refresh();
         $this->assertSame('99001', $order->bosta_tracking_number);
         $this->assertSame(OrderStatus::PROCESSING, $order->status);
+
+        $loaded = $order->fresh(['orderItems.product', 'user', 'guestUser', 'address', 'cities', 'payments', 'discountCodes']);
+        $confirmation = (new OrderConfirmationMail($loaded))->render();
+        $this->assertStringContainsString('Instapay', $confirmation);
+        $this->assertStringContainsString('We will contact you on WhatsApp to complete your Instapay payment.', $confirmation);
+        $adminMail = (new AdminOrderNotificationMail($loaded))->render();
+        $this->assertStringContainsString('Instapay', $adminMail);
+        $this->assertStringNotContainsString('We will contact you on WhatsApp to complete your Instapay payment.', $adminMail);
 
         Http::assertSent(function ($request) {
             if (! str_contains($request->url(), '/api/v2/deliveries') || $request->method() !== 'POST') {

@@ -23,7 +23,7 @@ class OrderStatusNotifier
             return self::UNCHANGED;
         }
 
-        $order->load(['user:id,name,email', 'guestUser:id,name,email']);
+        $order->load(['user:id,name,email', 'guestUser:id,name,email', 'payments']);
         $customerEmail = $order->user?->email ?? $order->guestUser?->email;
 
         if (! $customerEmail) {
@@ -34,6 +34,7 @@ class OrderStatusNotifier
             Mail::to($customerEmail)->send(new OrderStatusUpdatedMail($order->fresh([
                 'user:id,name,email',
                 'guestUser:id,name,email',
+                'payments',
             ])));
         } catch (\Throwable $e) {
             report($e);
