@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use App\Models\Admin;
+use App\Models\Role;
+use App\Support\AdminAccess;
 use App\Traits\Apptraits;
 use App\Models\orders;
 use App\Models\User;
@@ -49,8 +51,14 @@ class AdminController extends Controller
             'password' => $request->password,
             'is_active' => 1,
         ])) {
-            // Redirect to admin dashboard on successful login
-            return redirect()->route("admin.dashboard")->with('success', __('admin.login_success'));
+            $home = AdminAccess::homeRouteName(Auth::guard('admin')->user());
+            if (! $home) {
+                Auth::guard('admin')->logout();
+
+                return redirect()->route('admin.login')->with('error', __('admin.no_access'));
+            }
+
+            return redirect()->route($home)->with('success', __('admin.login_success'));
         }
 
         // Return with error if login failed
@@ -236,20 +244,27 @@ class AdminController extends Controller
 
         // Use the search scope defined in the AppTrait
         $admins = Admin::visible()
-            ->with(['creator', 'updater'])
+            ->with(['creator', 'updater', 'role'])
             ->search($search, $headerMap)
             ->paginate(10)
             ->appends(['search' => $search]);
 
         // Define the headers for the table
-        $headers = ['ID', 'Name', 'Email', 'Created By', 'Created At', 'Modified By', 'Modified At', 'Action'];
+        $headers = ['ID', 'Name', 'Email', 'Role', 'Created By', 'Created At', 'Modified By', 'Modified At', 'Action'];
 
         // Prepare the rows by mapping through the admins collection
         $rows = $admins->map(function ($admin) {
+            $roleKey = $admin->role?->key;
+            $roleLabel = $roleKey ? __('admin_roles.'.$roleKey) : '—';
+            if ($roleKey && $roleLabel === 'admin_roles.'.$roleKey) {
+                $roleLabel = $roleKey;
+            }
+
             return [
                 'ID' => $admin->id,
                 'Name' => $admin->username,
                 'Email' => $admin->email,
+                'Role' => $roleLabel,
                 'Created By' => $admin->creator->username ?? '—',
                 'Created At' => $admin->created_at?->format('m/d/Y H:i') ?? '—',
                 'Modified By' => $admin->updater->username ?? '—',
@@ -271,6 +286,7 @@ class AdminController extends Controller
                 'username' => 'required|string|max:255|unique:admins',
                 'email' => 'required|email|unique:admins',
                 'password' => 'required|min:6|confirmed',
+                'role_id' => 'required|exists:roles,id',
             ]);
 
             $admin = new Admin([
@@ -278,6 +294,7 @@ class AdminController extends Controller
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
                 'is_active' => 1,
+                'role_id' => $request->integer('role_id'),
             ]);
             $admin->stampCurrentAdmin(true);
             $admin->save();
@@ -291,7 +308,10 @@ class AdminController extends Controller
             );
         }
 
-        return view('admin.admin.edit', ['model' => null]);
+        return view('admin.admin.edit', [
+            'model' => null,
+            'roles' => Role::query()->orderBy('id')->get(),
+        ]);
     }
 
     public function edit(Request $request, $id)
@@ -306,10 +326,17 @@ class AdminController extends Controller
                 'username' => 'required|string|max:255|unique:admins,username,'.$model->id,
                 'email' => 'required|email|unique:admins,email,'.$model->id,
                 'password' => 'nullable|min:6|confirmed',
+                'role_id' => 'required|exists:roles,id',
             ]);
+
+            $nextRole = Role::query()->find($request->integer('role_id'));
+            if (($model->isLastSuper() || $model->isOnlyActiveSuper()) && $nextRole?->key !== AdminAccess::SUPER) {
+                return back()->withInput()->with('error', __('admin_list.last_super'));
+            }
 
             $model->username = $request->username;
             $model->email = $request->email;
+            $model->role_id = $request->integer('role_id');
             if ($request->filled('password')) {
                 $model->password = Hash::make($request->password);
             }
@@ -325,7 +352,10 @@ class AdminController extends Controller
             );
         }
 
-        return view('admin.admin.edit', compact('model'));
+        return view('admin.admin.edit', [
+            'model' => $model,
+            'roles' => Role::query()->orderBy('id')->get(),
+        ]);
     }
 
     public function delete($id)
@@ -333,6 +363,10 @@ class AdminController extends Controller
         $admin = Admin::find($id);
         if (! $admin || $admin->isHidden()) {
             abort(404);
+        }
+
+        if ($admin->isLastSuper() || $admin->isOnlyActiveSuper()) {
+            return redirect()->back()->with('error', __('admin_list.last_super'));
         }
 
         // Call the deleteRecord function from the trait
@@ -522,6 +556,10 @@ class AdminController extends Controller
         $admin = Admin::findOrFail($id);
         if ($admin->isHidden()) {
             abort(404);
+        }
+
+        if ($admin->is_active && ($admin->isLastSuper() || $admin->isOnlyActiveSuper())) {
+            return back()->with('error', __('admin_list.last_super'));
         }
 
         self::toggleStatus($admin);

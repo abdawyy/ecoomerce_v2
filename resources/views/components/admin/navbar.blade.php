@@ -1,8 +1,11 @@
 @php
+    use App\Support\AdminAccess;
     use App\Support\AdminNav;
     $notify = $adminNotifications ?? ['pending_orders' => 0, 'unread_messages' => 0, 'new_users' => 0, 'new_guests' => 0];
     $notifyTotal = AdminNav::notificationTotal($notify);
     $locale = app()->getLocale();
+    $adminUser = auth('admin')->user();
+    $adminHome = AdminAccess::homeRouteName($adminUser);
 @endphp
 
 <nav id="navbar" class="navbar admin-navbar">
@@ -12,7 +15,7 @@
                 <button type="button" class="toggle-sidebar-btn admin-icon-btn border me-2" aria-label="Toggle sidebar">
                     <i class="bi bi-list fs-4"></i>
                 </button>
-                <a class="navbar-brand mb-0 d-inline-flex align-items-center" href="{{ route('admin.dashboard') }}">
+                <a class="navbar-brand mb-0 d-inline-flex align-items-center" href="{{ $adminHome ? route($adminHome) : route('order.list') }}">
                     <x-branding.logo
                         compact
                         dark
@@ -64,7 +67,7 @@
                         <li class="dropdown-header admin-notify-pin d-flex justify-content-between align-items-center gap-2 px-3 py-2 border-bottom">
                             <span class="fw-semibold">{{ __('dashboard.notifications') }}</span>
                             <div class="d-flex align-items-center gap-2">
-                                <a href="{{ route('admin.dashboard') }}" class="small text-decoration-none">{{ __('dashboard.view_all') }}</a>
+                                <a href="{{ $adminHome ? route($adminHome) : route('order.list') }}" class="small text-decoration-none">{{ __('dashboard.view_all') }}</a>
                                 <button type="button" class="btn-close admin-notify-close d-md-none" aria-label="Close"></button>
                             </div>
                         </li>
@@ -75,18 +78,24 @@
                         </li>
                         <li class="border-top admin-notify-pin">
                             <div class="d-flex flex-wrap gap-2 p-2 small">
+                                @if (AdminAccess::allows($adminUser, 'orders'))
                                 <a href="{{ route('order.list') }}?status=Pending" class="badge bg-warning text-dark text-decoration-none">
                                     {{ __('dashboard.pending_orders') }}: <span id="nav-pending-orders">{{ $notify['pending_orders'] ?? 0 }}</span>
                                 </a>
+                                @endif
+                                @if (AdminAccess::allows($adminUser, 'messages'))
                                 <a href="{{ route('admin.contact.list') }}" class="badge bg-danger text-decoration-none">
                                     {{ __('dashboard.unread_messages') }}: <span id="nav-unread-messages">{{ $notify['unread_messages'] ?? 0 }}</span>
                                 </a>
+                                @endif
+                                @if (AdminAccess::allows($adminUser, 'customers'))
                                 <a href="{{ route('users.list') }}?new=1" class="badge bg-info text-decoration-none">
                                     {{ __('dashboard.new_users') }}: <span data-admin-notify="new_users">{{ $notify['new_users'] ?? 0 }}</span>
                                 </a>
                                 <a href="{{ route('admin.guest.list') }}?new=1" class="badge bg-info text-decoration-none">
                                     {{ __('dashboard.new_guests') }}: <span data-admin-notify="new_guests">{{ $notify['new_guests'] ?? 0 }}</span>
                                 </a>
+                                @endif
                             </div>
                         </li>
                     </ul>

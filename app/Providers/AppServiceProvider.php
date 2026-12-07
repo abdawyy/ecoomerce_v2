@@ -102,7 +102,7 @@ class AppServiceProvider extends ServiceProvider
         View::composer(['components.admin.aside', 'components.admin.navbar'], function ($view) {
             $notifications = app(\App\Services\AdminNotificationService::class);
             $view->with([
-                'adminNotifications' => $notifications->counts(),
+                'adminNotifications' => $notifications->visibleCounts(),
             ]);
         });
 

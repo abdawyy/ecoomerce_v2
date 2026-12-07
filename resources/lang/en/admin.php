@@ -27,6 +27,7 @@ return [
     'registered' => 'Registration successful. Please log in.',
     'login_required' => 'Please login as admin.',
     'account_inactive' => 'Your account is inactive.',
+    'no_access' => 'This account has no admin access.',
     'record_deleted' => 'Record deleted successfully.',
     'record_delete_failed' => 'Failed to delete the record. Record may not exist.',
     'status_toggled' => 'Status updated.',

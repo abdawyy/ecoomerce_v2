@@ -72,6 +72,7 @@ class ShopByBrandTest extends TestCase
             'password' => bcrypt('secret12'),
             'is_active' => true,
             'is_hidden' => false,
+            'role_id' => \App\Support\AdminAccess::roleId(\App\Support\AdminAccess::SUPER),
         ]);
         $type = $this->makeType(['name' => 'Columbia']);
         $shipped = public_path('assets/img/brands/columbia.svg');

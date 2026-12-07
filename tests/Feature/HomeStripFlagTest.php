@@ -45,6 +45,7 @@ class HomeStripFlagTest extends TestCase
             'password' => bcrypt('secret12'),
             'is_active' => true,
             'is_hidden' => false,
+            'role_id' => \App\Support\AdminAccess::roleId(\App\Support\AdminAccess::SUPER),
         ]);
         $product = $this->makeProduct();
 
@@ -73,6 +74,7 @@ class HomeStripFlagTest extends TestCase
             'password' => bcrypt('secret12'),
             'is_active' => true,
             'is_hidden' => false,
+            'role_id' => \App\Support\AdminAccess::roleId(\App\Support\AdminAccess::SUPER),
         ]);
         $product = $this->makeProduct(null, ['is_active' => 1, 'is_highest' => 0]);
 

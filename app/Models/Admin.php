@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\AdminAccess;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -19,6 +20,7 @@ class admin extends Authenticatable
         'email',
         'is_active',
         'is_hidden',
+        'role_id',
         'created_by',
         'updated_by',
     ];
@@ -38,6 +40,50 @@ class admin extends Authenticatable
     public function isHidden(): bool
     {
         return (bool) $this->is_hidden;
+    }
+
+    public function role(): BelongsTo
+    {
+        return $this->belongsTo(Role::class);
+    }
+
+    public function allows(string $permission): bool
+    {
+        $this->loadMissing('role.permissions');
+
+        if (! $this->role) {
+            return false;
+        }
+
+        if ($this->role->key === AdminAccess::SUPER) {
+            return true;
+        }
+
+        return $this->role->permissions->contains('key', $permission);
+    }
+
+    public function isLastSuper(): bool
+    {
+        $this->loadMissing('role');
+        if ($this->role?->key !== AdminAccess::SUPER || ! $this->role_id) {
+            return false;
+        }
+
+        return static::query()->where('role_id', $this->role_id)->count() === 1;
+    }
+
+    public function isOnlyActiveSuper(): bool
+    {
+        $this->loadMissing('role');
+        if ($this->role?->key !== AdminAccess::SUPER || ! $this->is_active || ! $this->role_id) {
+            return false;
+        }
+
+        return static::query()
+            ->where('role_id', $this->role_id)
+            ->where('is_active', true)
+            ->where('id', '!=', $this->id)
+            ->doesntExist();
     }
 
     public function creator(): BelongsTo

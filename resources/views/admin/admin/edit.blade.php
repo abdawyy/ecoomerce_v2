@@ -36,6 +36,29 @@
                             @enderror
                         </div>
 
+                        @php
+                            $lockRole = $isEdit && ($model->isLastSuper() || $model->isOnlyActiveSuper());
+                        @endphp
+                        <div class="mb-3">
+                            <label for="role_id" class="form-label">{{ __('admin_list.role') }} <x-admin.required /></label>
+                            @if ($lockRole)
+                                <input type="hidden" name="role_id" value="{{ $model->role_id }}">
+                            @endif
+                            <select id="role_id" class="form-select @error('role_id') is-invalid @enderror" @unless($lockRole) name="role_id" required @endunless @disabled($lockRole)>
+                                @foreach ($roles as $role)
+                                    <option value="{{ $role->id }}" @selected((string) old('role_id', $model->role_id ?? '') === (string) $role->id)>
+                                        {{ __('admin_roles.'.$role->key) }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @if ($lockRole)
+                                <div class="form-text">{{ __('admin_list.last_super') }}</div>
+                            @endif
+                            @error('role_id')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
                         <div class="mb-3">
                             <label for="password" class="form-label">
                                 {{ __('admin_register.password') }}

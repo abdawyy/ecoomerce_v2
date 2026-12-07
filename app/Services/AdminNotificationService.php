@@ -7,7 +7,9 @@ use App\Models\GuestUser;
 use App\Models\Message;
 use App\Models\orders;
 use App\Models\User;
+use App\Support\AdminAccess;
 use App\Support\OrderStatus;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 
 class AdminNotificationService
@@ -27,6 +29,28 @@ class AdminNotificationService
             'new_users' => User::where('created_at', '>=', $since)->count(),
             'new_guests' => GuestUser::where('created_at', '>=', $since)->count(),
         ];
+    }
+
+    public function visibleCounts(): array
+    {
+        $counts = $this->counts();
+        $admin = Auth::guard('admin')->user();
+        if (! $admin) {
+            return $counts;
+        }
+
+        if (! $admin->allows('orders')) {
+            $counts['pending_orders'] = 0;
+        }
+        if (! $admin->allows('messages')) {
+            $counts['unread_messages'] = 0;
+        }
+        if (! $admin->allows('customers')) {
+            $counts['new_users'] = 0;
+            $counts['new_guests'] = 0;
+        }
+
+        return $counts;
     }
 
     public function unreadMessagesCount(): int
@@ -62,7 +86,9 @@ class AdminNotificationService
 
     public function feedPayload(int $limit = 15): array
     {
-        return $this->activityFeed($limit, true)->map(function ($item) {
+        return $this->activityFeed($limit, true)
+            ->filter(fn ($item) => $this->feedVisible($item['type']))
+            ->map(function ($item) {
             return [
                 'type' => $item['type'],
                 'title' => $item['title'],
@@ -73,7 +99,21 @@ class AdminNotificationService
                 'at' => optional($item['at'])->toIso8601String(),
                 'ago' => optional($item['at'])->diffForHumans(),
             ];
-        })->all();
+        })->values()->all();
+    }
+
+    protected function feedVisible(string $type): bool
+    {
+        $permission = [
+            'order' => 'orders',
+            'message' => 'messages',
+            'user' => 'customers',
+            'guest' => 'customers',
+        ][$type] ?? null;
+
+        $admin = Auth::guard('admin')->user();
+
+        return $permission !== null && AdminAccess::allows($admin, $permission);
     }
 
     public function recentUnreadMessages(int $limit = 5)

@@ -9,7 +9,7 @@ class AdminNotificationController extends Controller
 {
     public function counts(AdminNotificationService $notifications)
     {
-        $counts = $notifications->counts();
+        $counts = $notifications->visibleCounts();
 
         return response()->json([
             'counts' => $counts,

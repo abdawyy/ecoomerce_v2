@@ -9,6 +9,7 @@ return [
         'modified at' => 'Modified At',
         'action' => 'Action',
         'id' => 'ID',
+        'role' => 'Role',
         'sku' => 'SKU',
         'qty' => 'Qty',
         'type' => 'Brand',

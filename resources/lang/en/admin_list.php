@@ -14,4 +14,6 @@ return [
     'modified_by' => 'Modified by',
     'modified_at' => 'Modified at',
     'form_submit' => 'Save',
+    'role' => 'Role',
+    'last_super' => 'The last full-access admin cannot be removed or reassigned.',
 ];

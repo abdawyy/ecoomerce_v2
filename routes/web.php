@@ -106,114 +106,136 @@ if (config('hayah.allow_admin_register')) {
 // Protect admin dashboard and other routes
 Route::middleware(['admin'])->group(function () {
 
-    //admin routes
-
-    Route::get('admin/dashboard', [AdminController::class, 'index'])->name('admin.dashboard');
-    Route::get('admin/dashboard/stats', [AdminController::class, 'dashboardStats'])->name('admin.dashboard.stats');
+    Route::post('/admin/logout', [AdminController::class, 'logout'])->name('admin.logout');
     Route::get('admin/notifications/counts', [AdminNotificationController::class, 'counts'])->name('admin.notifications.counts');
     Route::get('admin/notifications/feed', [AdminNotificationController::class, 'feed'])->name('admin.notifications.feed');
-    Route::get('admin/list', [AdminController::class, 'list'])->name('admin.list');
-    Route::get('admin/create', [AdminController::class, 'create'])->name('admin.create');
-    Route::post('admin/create', [AdminController::class, 'create'])->middleware('throttle:10,1');
-    Route::match(['get', 'post'], 'admin/edit/{id}', [AdminController::class, 'edit'])->name('admin.edit');
-    Route::post('admin/list/delete/{id}', [AdminController::class, 'delete'])->name('admin.delete');
-    Route::post('/admin/logout', [AdminController::class, 'logout'])->name('admin.logout');
 
-    Route::get('admin/settings/branding', [SiteSettingsController::class, 'edit'])->name('admin.settings.branding');
-    Route::post('admin/settings/branding', [SiteSettingsController::class, 'update'])->name('admin.settings.branding.update');
-    Route::get('admin/home-cards', [HomeCardController::class, 'edit'])->name('admin.homeCards.edit');
-    Route::get('admin/home-brands', [HomeBrandTileController::class, 'edit'])->name('admin.homeBrands.edit');
-    Route::post('admin/home-brands', [HomeBrandTileController::class, 'update'])->name('admin.homeBrands.update');
-    Route::post('admin/home-cards', [HomeCardController::class, 'update'])->name('admin.homeCards.update');
-    Route::get('admin/settings/pdf-preview', [SiteSettingsController::class, 'pdfPreview'])->name('admin.settings.pdf.preview');
+    Route::middleware('admin.can:dashboard')->group(function () {
+        Route::get('admin/dashboard', [AdminController::class, 'index'])->name('admin.dashboard');
+        Route::get('admin/dashboard/stats', [AdminController::class, 'dashboardStats'])->name('admin.dashboard.stats');
+    });
 
-    Route::get('admin/guides/list', [AdminGuideController::class, 'list'])->name('guides.admin.list');
-    Route::post('admin/guides/list', [AdminGuideController::class, 'updateSizeChart'])->name('guides.admin.sizeChart');
-    Route::get('admin/guides/manual/download', [AdminGuideController::class, 'downloadManual'])->name('guides.admin.manual');
-    Route::get('admin/guides/sample/preview', [AdminGuideController::class, 'previewSample'])->name('guides.admin.sample.preview');
-    Route::get('admin/guides/preview/{id}', [AdminGuideController::class, 'previewGuide'])->name('guides.admin.preview');
-    Route::match(['get', 'post'], 'admin/guides/edit/{id?}', [AdminGuideController::class, 'edit'])->name('guides.admin.edit');
-    Route::post('admin/guides/delete/{id}', [AdminGuideController::class, 'delete'])->name('guides.admin.delete');
-    Route::post('admin/guides/status/{id}', [AdminGuideController::class, 'toggleStatus'])->name('guides.admin.toggleStatus');
-    Route::get('admin/catalog-filters', [AdminCatalogFilterController::class, 'edit'])->name('admin.catalogFilters.edit');
-    Route::post('admin/catalog-filters', [AdminCatalogFilterController::class, 'update'])->name('admin.catalogFilters.update');
-    Route::get('admin/settings/seo', [SiteSeoController::class, 'edit'])->name('admin.settings.seo');
-    Route::post('admin/settings/seo', [SiteSeoController::class, 'update'])->name('admin.settings.seo.update');
+    Route::middleware('admin.can:analytics')->group(function () {
+        Route::get('admin/analytics', [AnalyticsController::class, 'index'])->name('admin.analytics');
+        Route::get('admin/analytics/live', [AnalyticsController::class, 'live'])->name('admin.analytics.live');
+        Route::get('admin/analytics/export', [AnalyticsController::class, 'export'])->name('admin.analytics.export');
+        Route::get('admin/analytics/product/{id}', [AnalyticsController::class, 'productDetail'])->name('admin.analytics.product');
+    });
 
-    Route::get('admin/analytics', [AnalyticsController::class, 'index'])->name('admin.analytics');
-    Route::get('admin/analytics/live', [AnalyticsController::class, 'live'])->name('admin.analytics.live');
-    Route::get('admin/analytics/export', [AnalyticsController::class, 'export'])->name('admin.analytics.export');
-    Route::get('admin/analytics/product/{id}', [AnalyticsController::class, 'productDetail'])->name('admin.analytics.product');
+    Route::middleware('admin.can:orders')->group(function () {
+        Route::get('admin/order/list', [AdminController::class, 'orderList'])->name('order.list');
+        Route::get('/admin/order/edit/{id}', [AdminController::class, 'orderShow'])->name('order.show');
+        Route::get('/admin/order/{id}/invoice', [AdminController::class, 'downloadInvoice'])->name('order.invoice');
+        Route::put('admin/order/{id}/status', [AdminController::class, 'changeOrderStatus'])->name('order.changeStatus');
+    });
 
-    Route::post('/admin/status/{id}', [AdminController::class, 'toggleUserStatus'])->name('admin.toggleStatus');
+    Route::middleware('admin.can:messages')->group(function () {
+        Route::get('/admin/contact/list', [ContactController::class, 'list'])->name('admin.contact.list');
+        Route::get('/admin/contact/{id}', [ContactController::class, 'open'])->whereNumber('id')->name('admin.contact.show');
+    });
 
-    //types routes
-    Route::match(['get', 'post'], 'admin/type/edit/{id?}', [TypeController::class, 'edit'])->name('type.edit');
-    Route::get('admin/type/list', [TypeController::class, 'list'])->name('type.list');
-    Route::post('admin/type/delete/{id}', [TypeController::class, 'delete'])->name('type.delete');
-    Route::post('/admin/type/status/{id}', [TypeController::class, 'toggleUserStatus'])->name('admin.type.toggleStatus');
+    Route::middleware('admin.can:customers')->group(function () {
+        Route::get('admin/users/list', [userController::class, 'list'])->name('users.list');
+        Route::get('/admin/user/edit/{id}', [AdminController::class, 'userShow'])->name('user.show');
+        Route::post('/admin/user/status/{id}', [userController::class, 'toggleUserStatus'])->name('admin.users.toggleStatus');
+        Route::get('admin/guest/list', [GuestUserController::class, 'list'])->name('admin.guest.list');
+        Route::get('/admin/guest/edit/{id}', [GuestUserController::class, 'guestShow'])->name('admin.guest.show');
+    });
 
-    Route::match(['get', 'post'], 'admin/season/edit/{id?}', [SeasonController::class, 'edit'])->name('season.edit');
-    Route::get('admin/season/list', [SeasonController::class, 'list'])->name('season.list');
-    Route::post('admin/season/delete/{id}', [SeasonController::class, 'delete'])->name('season.delete');
-    Route::post('/admin/season/status/{id}', [SeasonController::class, 'toggleUserStatus'])->name('admin.season.toggleStatus');
+    Route::middleware('admin.can:products')->group(function () {
+        Route::match(['get', 'post'], 'admin/products/edit/{id?}', [ProductController::class, 'edit'])->name('products.edit');
+        Route::get('admin/products/list', [ProductController::class, 'list'])->name('products.list');
+        Route::post('admin/products/delete/{id}', [ProductController::class, 'delete'])->name('products.delete');
+        Route::post('admin/products/image/delete/{id}', [ProductController::class, 'deleteImage'])->name('image.delete');
+        Route::post('/admin/products/status/{id}', [ProductController::class, 'toggleUserStatus'])->name('admin.products.toggleStatus');
+        Route::post('/admin/products/toggleHighestStatus/{id}', [ProductController::class, 'toggleHighestStatus'])->name('admin.products.toggleHighestStatus');
+        Route::post('/admin/products/toggleStripStatus/{id}', [ProductController::class, 'toggleStripStatus'])->name('admin.products.toggleStripStatus');
+        Route::post('/admin/products/clearHighest', [ProductController::class, 'clearHighest'])->name('admin.products.clearHighest');
+        Route::get('/admin/reviews/{productId}', [ReviewController::class, 'list'])->name('admin.reviews.byProduct');
+        Route::post('/admin/reviews/status/{id}', [ReviewController::class, 'toggleUserStatus'])->name('admin.reviews.toggleStatus');
+    });
 
-    // categories routes
-    Route::match(['get', 'post'], 'admin/categories/edit/{id?}', [categoriesController::class, 'edit'])->name('categories.edit');
-    Route::get('admin/categories/list', [categoriesController::class, 'list'])->name('categories.list');
-    Route::post('admin/categories/delete/{id}', [categoriesController::class, 'delete'])->name('categories.delete');
-    Route::post('/admin/categories/status/{id}', [categoriesController::class, 'toggleUserStatus'])->name('admin.categories.toggleStatus');
+    Route::middleware('admin.can:categories')->group(function () {
+        Route::match(['get', 'post'], 'admin/categories/edit/{id?}', [categoriesController::class, 'edit'])->name('categories.edit');
+        Route::get('admin/categories/list', [categoriesController::class, 'list'])->name('categories.list');
+        Route::post('admin/categories/delete/{id}', [categoriesController::class, 'delete'])->name('categories.delete');
+        Route::post('/admin/categories/status/{id}', [categoriesController::class, 'toggleUserStatus'])->name('admin.categories.toggleStatus');
+    });
 
-    // discount codes routes
-    Route::match(['get', 'post'], 'admin/discountCodes/edit/{id?}', [discountCodesController::class, 'edit'])->name('discountCodes.edit');
-    Route::get('admin/discountCodes/list', [discountCodesController::class, 'list'])->name('discountCodes.list');
-    Route::post('admin/discountCodes/delete/{id}', [discountCodesController::class, 'delete'])->name('discountCodes.delete');
-    Route::post('/admin/discountCodes/status/{id}', [discountCodesController::class, 'toggleUserStatus'])->name('admin.discountCodes.toggleStatus');
-    Route::get('admin/discountCodes/free-shipping', [discountCodesController::class, 'freeShipping'])->name('discountCodes.freeShipping');
-    Route::post('admin/discountCodes/free-shipping', [discountCodesController::class, 'updateFreeShipping'])->name('discountCodes.freeShipping.update');
+    Route::middleware('admin.can:discounts')->group(function () {
+        Route::match(['get', 'post'], 'admin/discountCodes/edit/{id?}', [discountCodesController::class, 'edit'])->name('discountCodes.edit');
+        Route::get('admin/discountCodes/list', [discountCodesController::class, 'list'])->name('discountCodes.list');
+        Route::post('admin/discountCodes/delete/{id}', [discountCodesController::class, 'delete'])->name('discountCodes.delete');
+        Route::post('/admin/discountCodes/status/{id}', [discountCodesController::class, 'toggleUserStatus'])->name('admin.discountCodes.toggleStatus');
+        Route::get('admin/discountCodes/free-shipping', [discountCodesController::class, 'freeShipping'])->name('discountCodes.freeShipping');
+        Route::post('admin/discountCodes/free-shipping', [discountCodesController::class, 'updateFreeShipping'])->name('discountCodes.freeShipping.update');
+    });
 
+    Route::middleware('admin.can:branding')->group(function () {
+        Route::get('admin/settings/branding', [SiteSettingsController::class, 'edit'])->name('admin.settings.branding');
+        Route::post('admin/settings/branding', [SiteSettingsController::class, 'update'])->name('admin.settings.branding.update');
+        Route::get('admin/settings/pdf-preview', [SiteSettingsController::class, 'pdfPreview'])->name('admin.settings.pdf.preview');
+    });
 
-    // product routes
-    Route::match(['get', 'post'], 'admin/products/edit/{id?}', [ProductController::class, 'edit'])->name('products.edit');
-    Route::get('admin/products/list', [ProductController::class, 'list'])->name('products.list');
-    Route::post('admin/products/delete/{id}', [ProductController::class, 'delete'])->name('products.delete');
-    Route::post('admin/products/image/delete/{id}', [ProductController::class, 'deleteImage'])->name('image.delete');
-    Route::post('/admin/products/status/{id}', [ProductController::class, 'toggleUserStatus'])->name('admin.products.toggleStatus');
-    Route::post('/admin/products/toggleHighestStatus/{id}', [ProductController::class, 'toggleHighestStatus'])->name('admin.products.toggleHighestStatus');
-    Route::post('/admin/products/toggleStripStatus/{id}', [ProductController::class, 'toggleStripStatus'])->name('admin.products.toggleStripStatus');
-    Route::post('/admin/products/clearHighest', [ProductController::class, 'clearHighest'])->name('admin.products.clearHighest');
+    Route::middleware('admin.can:home_cards')->group(function () {
+        Route::get('admin/home-cards', [HomeCardController::class, 'edit'])->name('admin.homeCards.edit');
+        Route::post('admin/home-cards', [HomeCardController::class, 'update'])->name('admin.homeCards.update');
+    });
 
-    // cities routes
-    Route::match(['get', 'post'], 'admin/cities/edit/{id?}', [CitiesController::class, 'edit'])->name('cities.edit');
-    Route::get('admin/cities/list', [CitiesController::class, 'list'])->name('cities.list');
-    Route::post('/admin/cities/status/{id}', [CitiesController::class, 'toggleUserStatus'])->name('admin.cities.toggleStatus');
+    Route::middleware('admin.can:home_brands')->group(function () {
+        Route::get('admin/home-brands', [HomeBrandTileController::class, 'edit'])->name('admin.homeBrands.edit');
+        Route::post('admin/home-brands', [HomeBrandTileController::class, 'update'])->name('admin.homeBrands.update');
+    });
 
-    //user
-    Route::get('admin/users/list', [userController::class, 'list'])->name('users.list');
+    Route::middleware('admin.can:seo')->group(function () {
+        Route::get('admin/settings/seo', [SiteSeoController::class, 'edit'])->name('admin.settings.seo');
+        Route::post('admin/settings/seo', [SiteSeoController::class, 'update'])->name('admin.settings.seo.update');
+    });
 
-    //orders
-    Route::get('admin/order/list', [AdminController::class, 'orderList'])->name('order.list');
-    // Show order details
-    Route::get('/admin/order/edit/{id}', [AdminController::class, 'orderShow'])->name('order.show');
-    Route::get('/admin/order/{id}/invoice', [AdminController::class, 'downloadInvoice'])->name('order.invoice');
-    // Update order status
-    Route::put('admin/order/{id}/status', [AdminController::class, 'changeOrderStatus'])->name('order.changeStatus');
+    Route::middleware('admin.can:guides')->group(function () {
+        Route::get('admin/guides/list', [AdminGuideController::class, 'list'])->name('guides.admin.list');
+        Route::post('admin/guides/list', [AdminGuideController::class, 'updateSizeChart'])->name('guides.admin.sizeChart');
+        Route::get('admin/guides/manual/download', [AdminGuideController::class, 'downloadManual'])->name('guides.admin.manual');
+        Route::get('admin/guides/sample/preview', [AdminGuideController::class, 'previewSample'])->name('guides.admin.sample.preview');
+        Route::get('admin/guides/preview/{id}', [AdminGuideController::class, 'previewGuide'])->name('guides.admin.preview');
+        Route::match(['get', 'post'], 'admin/guides/edit/{id?}', [AdminGuideController::class, 'edit'])->name('guides.admin.edit');
+        Route::post('admin/guides/delete/{id}', [AdminGuideController::class, 'delete'])->name('guides.admin.delete');
+        Route::post('admin/guides/status/{id}', [AdminGuideController::class, 'toggleStatus'])->name('guides.admin.toggleStatus');
+    });
 
-    Route::get('/admin/user/edit/{id}', [AdminController::class, 'userShow'])->name('user.show');
-    Route::post('/admin/user/status/{id}', [userController::class, 'toggleUserStatus'])->name('admin.users.toggleStatus');
+    Route::middleware('admin.can:catalog_filters')->group(function () {
+        Route::get('admin/catalog-filters', [AdminCatalogFilterController::class, 'edit'])->name('admin.catalogFilters.edit');
+        Route::post('admin/catalog-filters', [AdminCatalogFilterController::class, 'update'])->name('admin.catalogFilters.update');
+    });
 
+    Route::middleware('admin.can:cities')->group(function () {
+        Route::match(['get', 'post'], 'admin/cities/edit/{id?}', [CitiesController::class, 'edit'])->name('cities.edit');
+        Route::get('admin/cities/list', [CitiesController::class, 'list'])->name('cities.list');
+        Route::post('/admin/cities/status/{id}', [CitiesController::class, 'toggleUserStatus'])->name('admin.cities.toggleStatus');
+    });
 
+    Route::middleware('admin.can:types')->group(function () {
+        Route::match(['get', 'post'], 'admin/type/edit/{id?}', [TypeController::class, 'edit'])->name('type.edit');
+        Route::get('admin/type/list', [TypeController::class, 'list'])->name('type.list');
+        Route::post('admin/type/delete/{id}', [TypeController::class, 'delete'])->name('type.delete');
+        Route::post('/admin/type/status/{id}', [TypeController::class, 'toggleUserStatus'])->name('admin.type.toggleStatus');
+    });
 
-    Route::get('/admin/contact/list', [ContactController::class, 'list'])->name('admin.contact.list');
-    Route::get('/admin/contact/{id}', [ContactController::class, 'open'])->whereNumber('id')->name('admin.contact.show');
+    Route::middleware('admin.can:seasons')->group(function () {
+        Route::match(['get', 'post'], 'admin/season/edit/{id?}', [SeasonController::class, 'edit'])->name('season.edit');
+        Route::get('admin/season/list', [SeasonController::class, 'list'])->name('season.list');
+        Route::post('admin/season/delete/{id}', [SeasonController::class, 'delete'])->name('season.delete');
+        Route::post('/admin/season/status/{id}', [SeasonController::class, 'toggleUserStatus'])->name('admin.season.toggleStatus');
+    });
 
-    Route::get('/admin/reviews/{productId}', [ReviewController::class, 'list'])->name('admin.reviews.byProduct');
-    Route::post('/admin/reviews/status/{id}', [ReviewController::class, 'toggleUserStatus'])->name('admin.reviews.toggleStatus');
-
-
-
-    Route::get('admin/guest/list', [GuestUserController::class, 'list'])->name('admin.guest.list');
-    Route::get('/admin/guest/edit/{id}', [GuestUserController::class, 'guestShow'])->name('admin.guest.show');
+    Route::middleware('admin.can:admins')->group(function () {
+        Route::get('admin/list', [AdminController::class, 'list'])->name('admin.list');
+        Route::get('admin/create', [AdminController::class, 'create'])->name('admin.create');
+        Route::post('admin/create', [AdminController::class, 'create'])->middleware('throttle:10,1');
+        Route::match(['get', 'post'], 'admin/edit/{id}', [AdminController::class, 'edit'])->name('admin.edit');
+        Route::post('admin/list/delete/{id}', [AdminController::class, 'delete'])->name('admin.delete');
+        Route::post('/admin/status/{id}', [AdminController::class, 'toggleUserStatus'])->name('admin.toggleStatus');
+    });
 
 
 
