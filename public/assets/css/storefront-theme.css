@@ -311,7 +311,6 @@
 [data-bs-theme="dark"] .hero-content p,
 [data-bs-theme="dark"] .hero-content .text-white {
     color: #fff !important;
-    opacity: 1 !important;
 }
 
 [data-bs-theme="dark"] .hero-img {

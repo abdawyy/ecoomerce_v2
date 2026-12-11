@@ -19,7 +19,11 @@ class ShopByBrandTest extends TestCase
     {
         $this->get(route('home'))
             ->assertOk()
-            ->assertDontSee('shop-brands-title', false);
+            ->assertDontSee('shop-brands-title', false)
+            ->assertSee('home-rise', false)
+            ->assertSee('--rise: 0', false)
+            ->assertSee('--rise: 1', false)
+            ->assertSee('--rise: 3', false);
     }
 
     public function test_homepage_shows_logo_cards_and_dot_pager(): void
@@ -61,6 +65,8 @@ class ShopByBrandTest extends TestCase
         $this->assertStringContainsString('alt="Levi&#039;s"', $html);
         $this->assertStringNotContainsString('Hidden Label', $html);
         $this->assertStringContainsString('type_id=', $html);
+        $this->assertStringContainsString('home-rise', $html);
+        $this->assertStringContainsString('--rise: 4', $html);
         $this->assertTrue(strpos($html, 'id="shop-brands-title"') < strpos($html, 'id="newCollection"') || ! str_contains($html, 'id="newCollection"'));
     }
 

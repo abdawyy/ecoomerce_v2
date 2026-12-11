@@ -278,13 +278,13 @@
             <img src="{{ $heroMobileUrl }}" class="hero-img d-md-none" alt="{{ $branding->siteName() }}">
         @endif
         <div class="hero-content">
-            <span class="hero-kicker text-uppercase fw-bold mb-2 d-block">
+            <span class="hero-kicker text-uppercase fw-bold mb-2 d-block home-rise" style="--rise: 0">
                 {{ $branding->tagline() ?: __('web.hero_tagline') }}
             </span>
-            <h1 class="display-2 fw-bold mb-3">{{ $branding->heroTitle() }}</h1>
-            <p class="lead hero-lead mb-4 d-none d-md-block">{{ $branding->heroLead() }}</p>
+            <h1 class="display-2 fw-bold mb-3 home-rise" style="--rise: 1">{{ $branding->heroTitle() }}</h1>
+            <p class="lead hero-lead mb-4 d-none d-md-block home-rise" style="--rise: 2">{{ $branding->heroLead() }}</p>
             @php $departments = $branding->departmentMenus(); @endphp
-            <div class="hero-actions">
+            <div class="hero-actions home-rise" style="--rise: 3">
                 @forelse ($departments as $department)
                     <a href="{{ $department['url'] }}" class="btn btn-light hero-cta">{{ $department['shop_label'] }}</a>
                 @empty
@@ -297,7 +297,7 @@
 
 @php $shopBrandTiles = $branding->shopBrandTiles(); @endphp
 @if ($shopBrandTiles !== [])
-<section class="shop-brands" aria-labelledby="shop-brands-title" data-shop-brands>
+<section class="shop-brands home-rise" style="--rise: 4" aria-labelledby="shop-brands-title" data-shop-brands>
     <div class="container-fluid">
         <div class="shop-brands-head">
             <h2 id="shop-brands-title" class="shop-brands-title">{{ __('shop_brands.title') }}</h2>
@@ -316,7 +316,7 @@
 @endif
 
 @if ($products->isNotEmpty())
-<section id="newCollection" class="py-5">
+<section id="newCollection" class="py-5 home-rise" style="--rise: 5">
     <div class="container">
         <div class="home-collection-head d-flex justify-content-between align-items-end mb-4 mb-md-5">
             <div class="section-title">
@@ -350,7 +350,7 @@
 
 @php $homeCards = $branding->homeCategoryTiles(); @endphp
 @if (count($homeCards) > 0)
-<section id="category" class="py-5 home-categories">
+<section id="category" class="py-5 home-categories home-rise" style="--rise: 6">
     <div class="container">
         <div class="home-card-grid" data-count="{{ count($homeCards) }}" style="--home-card-count: {{ count($homeCards) }}">
             @foreach ($homeCards as $tile)
