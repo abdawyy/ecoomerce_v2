@@ -1,4 +1,5 @@
 (function () {
+    var root = document.documentElement;
     var nodes = Array.prototype.slice.call(document.querySelectorAll('.home-rise'));
     if (!nodes.length) {
         return;
@@ -12,9 +13,20 @@
         return;
     }
 
+    var heroSelector = '.hero-kicker, .hero-content h1, .hero-lead, .hero-actions';
+    var immediate = [];
+    var watched = [];
+    nodes.forEach(function (node) {
+        if (node.matches(heroSelector)) {
+            immediate.push(node);
+        } else {
+            watched.push(node);
+        }
+    });
+
     var queue = [];
     var frame = 0;
-    var rtl = document.documentElement.getAttribute('dir') === 'rtl';
+    var rtl = root.getAttribute('dir') === 'rtl';
 
     function flush() {
         frame = 0;
@@ -33,24 +45,33 @@
         });
     }
 
-    var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-            if (!entry.isIntersecting) {
-                return;
+    try {
+        var observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (!entry.isIntersecting) {
+                    return;
+                }
+                observer.unobserve(entry.target);
+                queue.push(entry.target);
+            });
+            if (queue.length && !frame) {
+                frame = window.requestAnimationFrame(flush);
             }
-            queue.push(entry.target);
-            observer.unobserve(entry.target);
+        }, {
+            root: null,
+            rootMargin: '0px 0px -24px 0px',
+            threshold: 0,
         });
-        if (queue.length && !frame) {
-            frame = window.requestAnimationFrame(flush);
-        }
-    }, {
-        root: null,
-        rootMargin: '0px 0px -10% 0px',
-        threshold: 0.15,
-    });
 
-    nodes.forEach(function (node) {
-        observer.observe(node);
-    });
+        immediate.forEach(function (node, index) {
+            node.style.setProperty('--rise', String(index));
+            node.classList.add('is-in');
+        });
+        watched.forEach(function (node) {
+            observer.observe(node);
+        });
+        root.classList.add('home-reveal-on');
+    } catch (err) {
+        root.classList.remove('home-reveal-on');
+    }
 })();

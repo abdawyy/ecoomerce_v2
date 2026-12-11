@@ -1027,18 +1027,26 @@ form.product-fav-form:has(.product-page-fav) {
     filter: none !important;
 }
 
-.home-rise {
+html.home-reveal-on .home-rise:not(.is-in) {
     opacity: 0;
-    transform: translateY(1.5rem);
-    transition:
-        opacity 0.7s cubic-bezier(0.22, 0.61, 0.36, 1),
-        transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
-    transition-delay: calc(var(--rise, 0) * 90ms);
 }
 
-.home-rise.is-in {
-    opacity: 1;
-    transform: none;
+html.home-reveal-on .home-rise.is-in {
+    opacity: 0;
+    animation: home-rise-in 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+    animation-delay: calc(var(--rise, 0) * 90ms);
+}
+
+@keyframes home-rise-in {
+    from {
+        opacity: 0;
+        transform: translateY(1.5rem);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
 }
 
 .hero-content .btn-light {
@@ -1706,6 +1714,7 @@ a.checkout-step-link:hover .checkout-step-label {
     overflow-x: auto;
     overflow-y: hidden;
     scroll-snap-type: x mandatory;
+    padding-bottom: 1.5rem;
     scroll-behavior: smooth;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
@@ -2133,6 +2142,9 @@ body.storefront-confirm-open {
     display: flex;
     gap: 14px;
     overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    padding-bottom: 1.5rem;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: 0;
     scrollbar-width: none;
@@ -2202,9 +2214,12 @@ body.storefront-confirm-open {
         scroll-behavior: auto;
     }
 
-    .home-rise {
+    .home-rise,
+    html.home-reveal-on .home-rise,
+    html.home-reveal-on .home-rise.is-in {
         opacity: 1;
         transform: none;
+        animation: none;
         transition: none;
     }
 }
