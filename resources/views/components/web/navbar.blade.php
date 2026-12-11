@@ -1,5 +1,5 @@
 <nav class="navbar navbar-expand-lg navbar-custom fixed-top">
-    <div class="container-fluid navbar-inner">
+    <div class="container-fluid navbar-inner{{ request()->routeIs('home') ? ' home-rise' : '' }}">
 
         <div class="navbar-start">
             <button class="navbar-toggler border-0 d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu" aria-controls="mobileMenu" aria-label="{{ __('web.menu') }}">

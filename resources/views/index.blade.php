@@ -273,18 +273,18 @@
 <section id="home" class="home-hero-section">
     <div class="hero">
         @php $heroMobileUrl = $branding->heroImageMobileUrl(); @endphp
-        <img src="{{ $branding->heroImageUrl() }}" class="hero-img {{ $heroMobileUrl ? 'd-none d-md-block' : '' }}" alt="{{ $branding->siteName() }}">
+        <img src="{{ $branding->heroImageUrl() }}" class="hero-img home-rise {{ $heroMobileUrl ? 'd-none d-md-block' : '' }}" alt="{{ $branding->siteName() }}">
         @if ($heroMobileUrl)
-            <img src="{{ $heroMobileUrl }}" class="hero-img d-md-none" alt="{{ $branding->siteName() }}">
+            <img src="{{ $heroMobileUrl }}" class="hero-img home-rise d-md-none" alt="{{ $branding->siteName() }}">
         @endif
         <div class="hero-content">
-            <span class="hero-kicker text-uppercase fw-bold mb-2 d-block home-rise" style="--rise: 0">
+            <span class="hero-kicker text-uppercase fw-bold mb-2 d-block home-rise">
                 {{ $branding->tagline() ?: __('web.hero_tagline') }}
             </span>
-            <h1 class="display-2 fw-bold mb-3 home-rise" style="--rise: 1">{{ $branding->heroTitle() }}</h1>
-            <p class="lead hero-lead mb-4 d-none d-md-block home-rise" style="--rise: 2">{{ $branding->heroLead() }}</p>
+            <h1 class="display-2 fw-bold mb-3 home-rise">{{ $branding->heroTitle() }}</h1>
+            <p class="lead hero-lead mb-4 d-none d-md-block home-rise">{{ $branding->heroLead() }}</p>
             @php $departments = $branding->departmentMenus(); @endphp
-            <div class="hero-actions home-rise" style="--rise: 3">
+            <div class="hero-actions home-rise">
                 @forelse ($departments as $department)
                     <a href="{{ $department['url'] }}" class="btn btn-light hero-cta">{{ $department['shop_label'] }}</a>
                 @empty
@@ -297,15 +297,15 @@
 
 @php $shopBrandTiles = $branding->shopBrandTiles(); @endphp
 @if ($shopBrandTiles !== [])
-<section class="shop-brands home-rise" style="--rise: 4" aria-labelledby="shop-brands-title" data-shop-brands>
+<section class="shop-brands" aria-labelledby="shop-brands-title" data-shop-brands>
     <div class="container-fluid">
-        <div class="shop-brands-head">
+        <div class="shop-brands-head home-rise">
             <h2 id="shop-brands-title" class="shop-brands-title">{{ __('shop_brands.title') }}</h2>
             <p class="shop-brands-lead">{{ __('shop_brands.subtitle') }}</p>
         </div>
         <div class="shop-brands-track">
             @foreach ($shopBrandTiles as $tile)
-                <a class="shop-brand-card" href="{{ $tile['url'] }}">
+                <a class="shop-brand-card home-rise" href="{{ $tile['url'] }}">
                     <img src="{{ $tile['image'] }}" alt="{{ $tile['name'] }}">
                 </a>
             @endforeach
@@ -316,9 +316,9 @@
 @endif
 
 @if ($products->isNotEmpty())
-<section id="newCollection" class="py-5 home-rise" style="--rise: 5">
+<section id="newCollection" class="py-5">
     <div class="container">
-        <div class="home-collection-head d-flex justify-content-between align-items-end mb-4 mb-md-5">
+        <div class="home-collection-head home-rise d-flex justify-content-between align-items-end mb-4 mb-md-5">
             <div class="section-title">
                 <h2 class="fw-bold display-5 mb-0">{{ $branding->collectionTitle() }}</h2>
                 <p class="text-muted mt-2">{{ $branding->collectionLead() }}</p>
@@ -335,7 +335,7 @@
         </button>
         <div id="newCollectionTrack" class="collection-track" tabindex="0">
             @foreach($products as $product)
-                <div class="collection-slide">
+                <div class="collection-slide home-rise">
                     <x-web.product-card :product="$product" />
                 </div>
             @endforeach
@@ -350,11 +350,11 @@
 
 @php $homeCards = $branding->homeCategoryTiles(); @endphp
 @if (count($homeCards) > 0)
-<section id="category" class="py-5 home-categories home-rise" style="--rise: 6">
+<section id="category" class="py-5 home-categories">
     <div class="container">
         <div class="home-card-grid" data-count="{{ count($homeCards) }}" style="--home-card-count: {{ count($homeCards) }}">
             @foreach ($homeCards as $tile)
-                <a href="{{ $tile['url'] }}" class="category-box text-decoration-none d-block">
+                <a href="{{ $tile['url'] }}" class="category-box home-rise text-decoration-none d-block">
                     <span class="category-img-fill" aria-hidden="true" style="background-image: url('{{ $tile['image'] }}')"></span>
                     <img src="{{ $tile['image'] }}" class="category-img" alt="{{ $tile['name'] }}">
                     <div class="category-overlay">
@@ -370,6 +370,7 @@
 
 @push('scripts')
     <script src="{{ asset('assets/js/storefront-brands.js') }}?v={{ filemtime(public_path('assets/js/storefront-brands.js')) }}"></script>
+    <script src="{{ asset('assets/js/home-reveal.js') }}?v={{ filemtime(public_path('assets/js/home-reveal.js')) }}"></script>
 @endpush
 
 </x-web.layout>

@@ -1,4 +1,4 @@
-<footer class="storefront-footer text-light border-top border-secondary">
+<footer class="storefront-footer text-light border-top border-secondary{{ request()->routeIs('home') ? ' home-rise' : '' }}">
     <div class="container py-5">
         <div class="row gy-4">
             <div class="col-6 col-md-3">

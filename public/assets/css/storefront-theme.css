@@ -315,7 +315,6 @@
 
 [data-bs-theme="dark"] .hero-img {
     filter: none !important;
-    opacity: 1;
 }
 
 [data-bs-theme="dark"] .hero-content .btn-light {

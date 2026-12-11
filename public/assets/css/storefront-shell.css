@@ -1023,26 +1023,22 @@ form.product-fav-form:has(.product-page-fav) {
     color: #fff !important;
 }
 
-@keyframes home-rise {
-    from {
-        opacity: 0;
-        transform: translateY(1.5rem);
-    }
-
-    to {
-        opacity: 1;
-        transform: none;
-    }
+.hero-img {
+    filter: none !important;
 }
 
 .home-rise {
-    animation: home-rise 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) both;
-    animation-delay: calc(var(--rise, 0) * 120ms);
+    opacity: 0;
+    transform: translateY(1.5rem);
+    transition:
+        opacity 0.7s cubic-bezier(0.22, 0.61, 0.36, 1),
+        transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition-delay: calc(var(--rise, 0) * 90ms);
 }
 
-.hero-img {
-    filter: none !important;
+.home-rise.is-in {
     opacity: 1;
+    transform: none;
 }
 
 .hero-content .btn-light {
@@ -2207,7 +2203,9 @@ body.storefront-confirm-open {
     }
 
     .home-rise {
-        animation: none;
+        opacity: 1;
+        transform: none;
+        transition: none;
     }
 }
 
