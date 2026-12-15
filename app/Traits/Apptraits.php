@@ -224,7 +224,7 @@ protected function generatePdfInvoice($order)
     {
         $url = $this->resolveAdminListUrl($request, $defaultRoute, $listKey);
         if ($id) {
-            $url = \App\Support\AdminListReturn::withoutPage(preg_replace('/#.*$/', '', $url) ?: $url);
+            $url = preg_replace('/#.*$/', '', $url) ?: $url;
             $url .= '#admin-row-'.$id;
         }
 

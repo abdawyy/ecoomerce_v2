@@ -1585,14 +1585,44 @@ body.admin-body.modal-open {
     border-color: #dc3545;
 }
 
+.product-size-chart {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
 .product-size-chart-preview {
     display: block;
-    width: 100%;
+    width: auto;
+    max-width: min(420px, calc(100% - 6.5rem));
     max-height: 220px;
+    flex: 0 1 auto;
     object-fit: contain;
     background: var(--admin-surface);
     border: 1px solid var(--admin-border);
     border-radius: 10px;
+}
+
+.product-size-chart-remove {
+    flex: 0 0 auto;
+}
+
+.product-size-chart-note {
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    color: var(--admin-text-muted);
+}
+
+.product-size-chart.is-removed .product-size-chart-preview,
+.product-size-chart.is-removed .product-size-chart-remove {
+    display: none;
+}
+
+.product-size-chart.is-removed .product-size-chart-note {
+    display: flex;
 }
 
 .product-sizes-table {

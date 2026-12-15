@@ -275,12 +275,19 @@
                                         <div class="col-12 mb-3">
                                             <h6 class="product-form-heading">{{ __('products.size_guide') }}</h6>
                                             @if (!empty(optional($model)->size_chart_path))
-                                                <img src="{{ asset('storage/'.$model->size_chart_path) }}"
-                                                     alt="{{ __('products.size_guide') }}"
-                                                     class="product-size-chart-preview mb-2">
-                                                <div class="form-check mb-2">
-                                                    <input type="checkbox" name="remove_size_chart" value="1" class="form-check-input" id="remove-size-chart" @checked(old('remove_size_chart'))>
-                                                    <label class="form-check-label" for="remove-size-chart">{{ __('products.size_guide_remove') }}</label>
+                                                @php $removeSizeChart = (string) old('remove_size_chart') === '1'; @endphp
+                                                <div class="product-size-chart {{ $removeSizeChart ? 'is-removed' : '' }}" id="product-size-chart">
+                                                    <img src="{{ asset('storage/'.$model->size_chart_path) }}"
+                                                         alt="{{ __('products.size_guide') }}"
+                                                         class="product-size-chart-preview">
+                                                    <button type="button" class="btn btn-outline-danger btn-sm product-size-chart-remove" id="remove-size-chart">
+                                                        {{ __('products.size_guide_remove') }}
+                                                    </button>
+                                                    <p class="product-size-chart-note" id="product-size-chart-note">
+                                                        {{ __('products.size_guide_remove_pending') }}
+                                                        <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="undo-size-chart">{{ __('products.size_guide_remove_undo') }}</button>
+                                                    </p>
+                                                    <input type="hidden" name="remove_size_chart" id="remove-size-chart-flag" value="{{ $removeSizeChart ? '1' : '0' }}">
                                                 </div>
                                             @endif
                                             <input type="file"
@@ -757,6 +764,41 @@
             addCustomSizeRow();
         }
     });
+
+    (function () {
+        const chart = document.getElementById('product-size-chart');
+        const flag = document.getElementById('remove-size-chart-flag');
+        const removeBtn = document.getElementById('remove-size-chart');
+        const undoBtn = document.getElementById('undo-size-chart');
+        const file = document.getElementById('size_chart');
+        if (!chart || !flag) return;
+
+        function setRemoved(removed) {
+            flag.value = removed ? '1' : '0';
+            chart.classList.toggle('is-removed', removed);
+        }
+
+        removeBtn?.addEventListener('click', async function () {
+            const confirmed = window.AdminConfirm
+                ? await AdminConfirm.ask({
+                    message: @json(__('products.size_guide_remove_confirm')),
+                    danger: true,
+                })
+                : true;
+            if (!confirmed) return;
+            setRemoved(true);
+        });
+
+        undoBtn?.addEventListener('click', function () {
+            setRemoved(false);
+        });
+
+        file?.addEventListener('change', function () {
+            if (file.files && file.files.length) {
+                setRemoved(false);
+            }
+        });
+    })();
 
     function openImage(img) {
         // Create a div element for the overlay

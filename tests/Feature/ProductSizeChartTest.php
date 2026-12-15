@@ -61,6 +61,7 @@ class ProductSizeChartTest extends TestCase
             ->get(route('products.edit', $product->id))
             ->assertOk()
             ->assertSee('Size guide', false)
+            ->assertDontSee('type="checkbox" name="remove_size_chart"', false)
             ->assertSee('stopImmediatePropagation', false)
             ->assertSee('enableProductSubmit', false);
 
@@ -78,6 +79,13 @@ class ProductSizeChartTest extends TestCase
         $stored = $product->size_chart_path;
 
         $this->actingAs($admin, 'admin')
+            ->get(route('products.edit', $product->id))
+            ->assertOk()
+            ->assertSee('id="remove-size-chart"', false)
+            ->assertSee('name="remove_size_chart"', false)
+            ->assertSee(__('products.size_guide_remove_undo'), false);
+
+        $this->actingAs($admin, 'admin')
             ->post(route('products.edit', $product->id), $this->productPayload($product, [
                 'remove_size_chart' => 1,
             ]))
@@ -85,6 +93,32 @@ class ProductSizeChartTest extends TestCase
 
         $this->assertNull($product->fresh()->size_chart_path);
         $this->assertNull(app(PublicUpload::class)->locate($stored));
+    }
+
+    public function test_saving_a_product_returns_to_the_same_list_page_and_row(): void
+    {
+        $admin = Admin::query()->create([
+            'username' => 'chart-return',
+            'email' => 'chart-return@example.com',
+            'password' => bcrypt('secret12'),
+            'is_active' => true,
+            'is_hidden' => false,
+            'role_id' => AdminAccess::roleId(AdminAccess::SUPER),
+        ]);
+        $product = $this->makeProduct();
+        $this->makeSize($product, ['size' => 'M', 'quantity' => 2]);
+        if (Schema::hasColumn('products', 'sku')) {
+            $product->sku = 'TL-CHART-2';
+            $product->save();
+        }
+
+        $list = url('/admin/products/list?page=5');
+
+        $this->actingAs($admin, 'admin')
+            ->post(route('products.edit', $product->id), $this->productPayload($product, [
+                'return' => $list,
+            ]))
+            ->assertRedirect($list.'#admin-row-'.$product->id);
     }
 
     public function test_global_size_guide_admin_page_is_gone(): void
