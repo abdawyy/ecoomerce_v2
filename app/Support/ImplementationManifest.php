@@ -54,7 +54,6 @@ class ImplementationManifest
             'app/Http/Controllers/GuideController.php' => 'GuideController',
             'app/Http/Controllers/AdminGuideController.php' => 'AdminGuideController',
             'resources/views/guides/index.blade.php' => 'guides storefront',
-            'resources/views/admin/guides/list.blade.php' => 'admin guides list',
             'resources/views/admin/guides/edit.blade.php' => 'admin guides edit',
             'resources/lang/en/guides.php' => 'guides lang EN',
             'resources/lang/ar/guides.php' => 'guides lang AR',
@@ -85,7 +84,7 @@ class ImplementationManifest
             'admin.analytics',
             'analytics.presence',
             'analytics.presence.leave',
-            'guides.admin.list',
+            'guides.admin.edit',
             'order.invoice',
             'admin.settings.pdf.preview',
         ];

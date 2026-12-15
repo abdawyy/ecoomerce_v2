@@ -3,49 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Guide;
-use App\Models\SiteSetting;
-use App\Services\BrandingService;
 use App\Services\PdfService;
 use App\Traits\Apptraits;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class AdminGuideController extends Controller
 {
     use Apptraits;
-
-    public function list(BrandingService $branding)
-    {
-        $this->rememberAdminListUrl('guides');
-
-        return view('admin.guides.list', [
-            'chartUrl' => $branding->sizeChartUrl(),
-        ]);
-    }
-
-    public function updateSizeChart(Request $request, BrandingService $branding)
-    {
-        if (! Schema::hasColumn('site_settings', 'size_chart_path')) {
-            return redirect()->route('guides.admin.list')->with('error', __('guides.chart_missing_column'));
-        }
-
-        $request->validate([
-            'size_chart' => 'required|image|mimes:jpeg,png,jpg,webp|max:5120',
-        ]);
-
-        $settings = SiteSetting::current();
-        $previous = $settings->size_chart_path;
-        $settings->size_chart_path = $branding->uploadFile($request->file('size_chart'), 'size_chart');
-        $settings->save();
-        $branding->clearCache();
-
-        if ($previous && $previous !== $settings->size_chart_path) {
-            $branding->deleteStoredFile($previous);
-        }
-
-        return redirect()->route('guides.admin.list')->with('success', __('guides.chart_saved'));
-    }
 
     public function edit(Request $request, PdfService $pdfService, $id = null)
     {
@@ -91,7 +56,7 @@ class AdminGuideController extends Controller
 
             $guide->save();
 
-            return $this->redirectToAdminList($request, 'guides.admin.list', 'guides', $guide->id, __('guides.saved'));
+            return $this->redirectToAdminList($request, 'guides.admin.edit', 'guides', $guide->id, __('guides.saved'));
         }
 
         return view('admin.guides.edit', compact('model'));
@@ -103,7 +68,7 @@ class AdminGuideController extends Controller
         $pdfService->deleteGuideFile($guide->file_path);
         $guide->delete();
 
-        return redirect()->route('guides.admin.list')->with('success', __('guides.saved'));
+        return redirect()->route('guides.admin.edit')->with('success', __('guides.saved'));
     }
 
     public function toggleStatus($id)

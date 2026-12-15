@@ -814,6 +814,22 @@ body.admin-body:has(.admin-auth-page) {
     color: var(--admin-text);
 }
 
+#main .form-control.is-invalid,
+#main .form-select.is-invalid,
+#main .was-validated .form-control:invalid,
+#main .was-validated .form-select:invalid,
+[data-bs-theme="dark"] #main .form-control.is-invalid,
+[data-bs-theme="dark"] #main .form-select.is-invalid,
+[data-bs-theme="dark"] #main .was-validated .form-control:invalid,
+[data-bs-theme="dark"] #main .was-validated .form-select:invalid {
+    border-color: #dc3545;
+}
+
+#main .invalid-feedback,
+[data-bs-theme="dark"] #main .invalid-feedback {
+    color: #dc3545;
+}
+
 [data-bs-theme="dark"] #main .form-select option {
     background-color: var(--admin-surface);
     color: var(--admin-text);
@@ -1563,6 +1579,20 @@ body.admin-body.modal-open {
     max-height: 420px;
     overflow: auto;
     background: var(--admin-surface-2);
+}
+
+.product-sizes-wrap.is-invalid {
+    border-color: #dc3545;
+}
+
+.product-size-chart-preview {
+    display: block;
+    width: 100%;
+    max-height: 220px;
+    object-fit: contain;
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: 10px;
 }
 
 .product-sizes-table {

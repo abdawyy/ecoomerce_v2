@@ -367,7 +367,7 @@
 </style>
 @endpush
 
-@php $sizeChartUrl = $branding->sizeChartUrl(); @endphp
+@php $sizeChartUrl = $product->sizeChartUrl(); @endphp
 <section id="oneProduct" class="page-wrap">
     <div class="container">
         <x-web.breadcrumb :items="[

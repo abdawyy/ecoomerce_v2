@@ -38,7 +38,7 @@
 
                 <div>
                     <h1 class="mb-1">{{ __('guides.admin_title') }}</h1>
-                    <x-admin.return-button :href="\App\Support\AdminListReturn::href('guides', 'guides.admin.list')" />
+                    <x-admin.return-button :href="\App\Support\AdminListReturn::href('guides', 'guides.admin.edit')" />
                 </div>
 
                 <div class="d-flex flex-wrap gap-2 align-items-center">

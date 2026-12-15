@@ -59,7 +59,6 @@ class AdminNav
                     self::link('admin.homeCards.edit', 'admin_sidebar.home_cards', 'bi-grid-3x2-gap', Route::is('admin.homeCards.*'), 'home_cards'),
                     self::link('admin.homeBrands.edit', 'admin_sidebar.shop_by_brand', 'bi-tags', Route::is('admin.homeBrands.*'), 'home_brands'),
                     self::link('admin.settings.seo', 'seo.title', 'bi-search', Route::is('admin.settings.seo'), 'seo'),
-                    self::link('guides.admin.list', 'admin_sidebar.guides', 'bi-journal-text', Route::is('guides.admin.*'), 'guides'),
                     self::link('admin.catalogFilters.edit', 'admin_sidebar.catalog_filters', 'bi-funnel', Route::is('admin.catalogFilters.*'), 'catalog_filters'),
                     self::collapse('cities-nav', 'admin_sidebar.cities', 'bi-geo-alt', Route::is('cities.*'), 'cities', [
                         self::child('cities.list', 'admin_sidebar.view_cities', Route::is('cities.list'), 'cities'),

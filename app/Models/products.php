@@ -25,6 +25,7 @@ class products extends Model
        'show_on_strip',
        'strip_flagged_at',
        'guide_id',
+       'size_chart_path',
        'slug',
        'meta_title_en',
        'meta_title_ar',
@@ -123,6 +124,17 @@ public function reviews()
 public function guide()
 {
     return $this->belongsTo(Guide::class, 'guide_id');
+}
+
+public function sizeChartUrl(): ?string
+{
+    $path = $this->size_chart_path ?? null;
+
+    if (! is_string($path) || trim($path) === '') {
+        return null;
+    }
+
+    return asset('storage/'.$path);
 }
 
 }

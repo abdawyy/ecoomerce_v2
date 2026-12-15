@@ -39,7 +39,7 @@
                         </div>
 
                         <form id="prevent" action="{{ route('products.edit', $model->id ?? null) }}" method="POST"
-                            enctype="multipart/form-data">
+                            enctype="multipart/form-data" novalidate>
                             @csrf
                             <input type="hidden" name="return" value="{{ \App\Support\AdminListReturn::fieldValue('products') }}">
                             <div class="row g-4 product-edit-form">
@@ -54,9 +54,11 @@
                                             <input type="text" placeholder="{{ __('products.name_placeholder') }}"
                                                 value="{{ old('name', $model->name ?? '') }}"
                                                 class="form-control @error('name') is-invalid @enderror"
-                                                id="productName" name="name">
+                                                id="productName" name="name" required>
                                             @error('name')
                                                 <div class="invalid-feedback">{{ $message }}</div>
+                                            @else
+                                                <div class="invalid-feedback">{{ __('validation.required', ['attribute' => __('products.name')]) }}</div>
                                             @enderror
                                         </div>
                                         @if (\Illuminate\Support\Facades\Schema::hasColumn('products', 'sku'))
@@ -66,9 +68,11 @@
                                             <input type="text" placeholder="{{ __('products.sku_placeholder') }}"
                                                 value="{{ old('sku', $model->sku ?? '') }}"
                                                 class="form-control @error('sku') is-invalid @enderror"
-                                                id="productSku" name="sku" maxlength="32">
+                                                id="productSku" name="sku" maxlength="32" required>
                                             @error('sku')
                                                 <div class="invalid-feedback">{{ $message }}</div>
+                                            @else
+                                                <div class="invalid-feedback">{{ __('validation.required', ['attribute' => __('products.sku')]) }}</div>
                                             @enderror
                                         </div>
                                         @endif
@@ -144,6 +148,8 @@
                                             </select>
                                             @error('category_id')
                                                 <div class="invalid-feedback">{{ $message }}</div>
+                                            @else
+                                                <div class="invalid-feedback">{{ __('validation.required', ['attribute' => __('products.category')]) }}</div>
                                             @enderror
                                         </div>
 
@@ -160,6 +166,8 @@
                                             </select>
                                             @error('type_id')
                                                 <div class="invalid-feedback">{{ $message }}</div>
+                                            @else
+                                                <div class="invalid-feedback">{{ __('validation.required', ['attribute' => __('products.type')]) }}</div>
                                             @enderror
                                         </div>
 
@@ -176,20 +184,28 @@
                                             </select>
                                             @error('season_id')
                                                 <div class="invalid-feedback">{{ $message }}</div>
+                                            @else
+                                                <div class="invalid-feedback">{{ __('validation.required', ['attribute' => __('products.season')]) }}</div>
                                             @enderror
                                         </div>
 
                                         <div class="col-12 mb-3">
-                                            <label class="form-label">{{ __('products.color') }} <x-admin.required /></label>
-                                            <input type="text" name="color" class="form-control"
+                                            <label class="form-label" for="productColor">{{ __('products.color') }} <x-admin.required /></label>
+                                            <input type="text" name="color" id="productColor"
+                                                class="form-control @error('color') is-invalid @enderror"
                                                 placeholder="{{ __('products.color_placeholder') }}"
-                                                value="{{ old('color', $model->color ?? '') }}">
+                                                value="{{ old('color', $model->color ?? '') }}" required>
+                                            @error('color')
+                                                <div class="invalid-feedback">{{ $message }}</div>
+                                            @else
+                                                <div class="invalid-feedback">{{ __('validation.required', ['attribute' => __('products.color')]) }}</div>
+                                            @enderror
                                         </div>
 
                                         <div class="col-12 mb-3">
                                             <h6 class="product-form-heading">{{ __('products.sizes') }} <x-admin.required /></h6>
                                             <p class="small text-muted mb-2">{{ __('products.sizes_hint') }}</p>
-                                            <div class="table-responsive product-sizes-wrap">
+                                            <div class="table-responsive product-sizes-wrap @error('quantities') is-invalid @enderror" id="product-sizes-wrap">
                                                 <table class="table table-sm align-middle mb-0 product-sizes-table">
                                                     <thead>
                                                         <tr>
@@ -251,20 +267,46 @@
                                             @error('custom_size')
                                                 <div class="text-danger small mt-1">{{ $message }}</div>
                                             @enderror
-                                            @error('quantities')
-                                                <div class="text-danger small mt-2">{{ $message }}</div>
+                                            <div class="invalid-feedback {{ $errors->has('quantities') ? 'd-block' : '' }}" id="product-sizes-error">
+                                                {{ $errors->first('quantities') ?: __('products.sizes_required') }}
+                                            </div>
+                                        </div>
+
+                                        <div class="col-12 mb-3">
+                                            <h6 class="product-form-heading">{{ __('products.size_guide') }}</h6>
+                                            @if (!empty(optional($model)->size_chart_path))
+                                                <img src="{{ asset('storage/'.$model->size_chart_path) }}"
+                                                     alt="{{ __('products.size_guide') }}"
+                                                     class="product-size-chart-preview mb-2">
+                                                <div class="form-check mb-2">
+                                                    <input type="checkbox" name="remove_size_chart" value="1" class="form-check-input" id="remove-size-chart" @checked(old('remove_size_chart'))>
+                                                    <label class="form-check-label" for="remove-size-chart">{{ __('products.size_guide_remove') }}</label>
+                                                </div>
+                                            @endif
+                                            <input type="file"
+                                                   name="size_chart"
+                                                   id="size_chart"
+                                                   class="form-control @error('size_chart') is-invalid @enderror"
+                                                   accept="image/jpeg,image/png,image/webp">
+                                            @error('size_chart')
+                                                <div class="invalid-feedback">{{ $message }}</div>
                                             @enderror
+                                            <p class="form-text mb-0">{{ __('products.size_guide_hint') }}</p>
                                         </div>
 
                                         <div class="col-12 mb-2">
                                             <h6 class="product-form-heading">{{ __('products.price_section') }}</h6>
                                         </div>
                                         <div class="col-6 mb-3">
-                                            <label class="form-label">{{ __('products.regular_price') }} <x-admin.required /></label>
-                                            <input type="number" placeholder="80"
+                                            <label class="form-label" for="productPrice">{{ __('products.regular_price') }} <x-admin.required /></label>
+                                            <input type="number" placeholder="80" id="productPrice" required
                                                 class="form-control @error('price') is-invalid @enderror" name="price"
                                                 value="{{ old('price', $model->price ?? '') }}">
-                                            @error('price')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                            @error('price')
+                                                <div class="invalid-feedback">{{ $message }}</div>
+                                            @else
+                                                <div class="invalid-feedback">{{ __('validation.required', ['attribute' => __('products.regular_price')]) }}</div>
+                                            @enderror
                                         </div>
 
                                         <div class="col-6 mb-3">
@@ -518,8 +560,8 @@
         });
     }
 
-    document.getElementById('prevent')?.addEventListener('submit', function () {
-        document.querySelectorAll('.product-size-toggle').forEach(function (box) {
+    function syncProductSizes(form) {
+        form.querySelectorAll('.product-size-toggle').forEach(function (box) {
             const qty = document.getElementById(box.getAttribute('data-size-qty'));
             if (!qty) return;
             if (!box.checked) {
@@ -529,6 +571,87 @@
                 qty.disabled = false;
             }
         });
+    }
+
+    function productSizesOk() {
+        return Array.prototype.some.call(document.querySelectorAll('.product-size-qty'), function (qty) {
+            return !qty.disabled && String(qty.value).trim() !== '';
+        });
+    }
+
+    function paintProductSizes(sizesOk) {
+        const sizesWrap = document.getElementById('product-sizes-wrap');
+        const sizesError = document.getElementById('product-sizes-error');
+        if (!sizesWrap || !sizesError) return;
+        sizesWrap.classList.toggle('is-invalid', !sizesOk);
+        sizesError.classList.toggle('d-block', !sizesOk);
+    }
+
+    function enableProductSubmit(form) {
+        form.querySelectorAll('#submitId, button[type="submit"], input[type="submit"]').forEach(function (btn) {
+            btn.disabled = false;
+        });
+    }
+
+    function productFormReady(form) {
+        syncProductSizes(form);
+        const sizesOk = productSizesOk();
+        const fieldsOk = form.checkValidity();
+        if (fieldsOk && sizesOk) {
+            return true;
+        }
+        form.classList.add('was-validated');
+        form.querySelectorAll('.is-invalid').forEach(function (field) {
+            if (typeof field.checkValidity === 'function' && field.checkValidity()) {
+                field.classList.remove('is-invalid');
+            }
+        });
+        paintProductSizes(sizesOk);
+        return false;
+    }
+
+    function focusFirstProductError(form) {
+        const firstInvalid = form.querySelector(':invalid');
+        const sizesWrap = document.getElementById('product-sizes-wrap');
+        const target = firstInvalid || sizesWrap;
+        if (!target) return;
+        target.scrollIntoView({ block: 'center' });
+        if (typeof target.focus === 'function') {
+            target.focus({ preventScroll: true });
+        }
+    }
+
+    // Capture runs before the save confirmation, which disables Submit after OK.
+    document.addEventListener('submit', function (event) {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || form.id !== 'prevent') {
+            return;
+        }
+        if (productFormReady(form)) {
+            return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        delete form.dataset.adminConfirmOk;
+        enableProductSubmit(form);
+        focusFirstProductError(form);
+    }, true);
+
+    const productForm = document.getElementById('prevent');
+    function refreshProductSubmitState(field) {
+        if (!productForm) return;
+        if (field && typeof field.checkValidity === 'function' && field.checkValidity()) {
+            field.classList.remove('is-invalid');
+        }
+        enableProductSubmit(productForm);
+        if (!productForm.classList.contains('was-validated')) return;
+        paintProductSizes(productSizesOk());
+    }
+    productForm?.addEventListener('input', function (event) {
+        refreshProductSubmitState(event.target);
+    });
+    productForm?.addEventListener('change', function (event) {
+        refreshProductSubmitState(event.target);
     });
 
     document.querySelectorAll('.product-size-toggle').forEach(bindSizeRow);

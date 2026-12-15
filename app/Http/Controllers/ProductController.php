@@ -69,6 +69,7 @@ class ProductController extends Controller
                 'color' => 'required|string|max:255',
                 'images' => 'nullable|array',
                 'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+                'size_chart' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
             ];
             if (Schema::hasColumn('products', 'sku')) {
                 $rules['sku'] = 'required|string|max:32|unique:products,sku,'.($id ?: 'NULL').',id';
@@ -138,11 +139,25 @@ class ProductController extends Controller
                 }
             }
 
+            if ($request->hasFile('size_chart') && ! $request->file('size_chart')->isValid()) {
+                return redirect()->back()->withInput()->withErrors([
+                    'size_chart' => __('products.images_too_large'),
+                ]);
+            }
+
+            if (($request->hasFile('size_chart') || $request->boolean('remove_size_chart'))
+                && ! Schema::hasColumn('products', 'size_chart_path')) {
+                return redirect()->back()->withInput()->withErrors([
+                    'size_chart' => __('products.size_guide_missing_column'),
+                ]);
+            }
+
             $storedFiles = [];
             $savedId = $id;
+            $sizeChartToDelete = null;
 
             try {
-                DB::transaction(function () use ($request, $values, $id, $quantities, &$storedFiles, &$savedId) {
+                DB::transaction(function () use ($request, $values, $id, $quantities, &$storedFiles, &$savedId, &$sizeChartToDelete) {
                     if ($id) {
                         $model = $this->model::query()->find($id);
                         if (! $model) {
@@ -156,6 +171,7 @@ class ProductController extends Controller
                     $savedId = $model->id;
 
                     $this->storeUploadedImages($request, $model->id, $storedFiles);
+                    $sizeChartToDelete = $this->syncSizeChart($request, $model, $storedFiles);
                     $this->saveProductItems($quantities, $model);
                 });
             } catch (\Throwable $e) {
@@ -174,6 +190,10 @@ class ProductController extends Controller
                         ? $e->getMessage()
                         : __('products.images_save_failed'),
                 ]);
+            }
+
+            if ($sizeChartToDelete) {
+                $this->deleteStoredUpload($sizeChartToDelete);
             }
 
             return $this->redirectToAdminList($request, 'products.list', 'products', $savedId, __('products.saved'));
@@ -267,6 +287,37 @@ class ProductController extends Controller
             $existing->whereNotIn('size', $submitted);
         }
         $existing->update(['quantity' => 0]);
+    }
+
+    protected function syncSizeChart(Request $request, products $model, array &$stored): ?string
+    {
+        if (! Schema::hasColumn('products', 'size_chart_path')) {
+            if ($request->hasFile('size_chart') || $request->boolean('remove_size_chart')) {
+                throw new \RuntimeException(__('products.size_guide_missing_column'));
+            }
+
+            return null;
+        }
+
+        $previous = $model->size_chart_path;
+
+        if ($request->hasFile('size_chart')) {
+            $relative = $this->storePublicUpload($request->file('size_chart'), 'guides');
+            $stored[] = $relative;
+            $model->size_chart_path = $relative;
+            $model->save();
+
+            return ($previous && $previous !== $relative) ? $previous : null;
+        }
+
+        if ($request->boolean('remove_size_chart') && $previous) {
+            $model->size_chart_path = null;
+            $model->save();
+
+            return $previous;
+        }
+
+        return null;
     }
 
     protected function storeUploadedImages(Request $request, int $productId, array &$stored): void

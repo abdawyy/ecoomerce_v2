@@ -58,7 +58,7 @@ class AdminAccess
         'home_cards' => 'admin.homeCards.edit',
         'home_brands' => 'admin.homeBrands.edit',
         'seo' => 'admin.settings.seo',
-        'guides' => 'guides.admin.list',
+        'guides' => 'guides.admin.edit',
         'catalog_filters' => 'admin.catalogFilters.edit',
         'cities' => 'cities.list',
         'types' => 'type.list',
@@ -181,8 +181,6 @@ class AdminAccess
                 'admin.settings.seo.update',
             ],
             'guides' => [
-                'guides.admin.list',
-                'guides.admin.sizeChart',
                 'guides.admin.manual',
                 'guides.admin.sample.preview',
                 'guides.admin.preview',
