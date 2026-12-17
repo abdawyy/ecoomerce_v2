@@ -38,10 +38,11 @@
     }
 
     function getCartItemPrice($product, $quantity) {
-        $price = $product->price ?? 0;
-        $sale = $product->sale ?? 0;
-        $discounted = $price - ($price * $sale / 100);
-        return $discounted * $quantity;
+        if (! $product) {
+            return 0;
+        }
+
+        return $product->discountedUnitPrice() * $quantity;
     }
 
     $isGuestCart = ! auth()->check();

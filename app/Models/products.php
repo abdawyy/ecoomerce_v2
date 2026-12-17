@@ -85,7 +85,11 @@ class products extends Model
         $price = (float) ($this->price ?? 0);
         $sale = (float) ($this->sale ?? 0);
 
-        return round($price - ($price * $sale / 100), 2);
+        if ($sale <= 0) {
+            return round($price, 2);
+        }
+
+        return (float) round($price - ($price * $sale / 100));
     }
 
  // Define the relationship with the User model

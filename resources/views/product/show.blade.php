@@ -422,7 +422,7 @@
                     </p>
                     @php
                         $salePrice = $product->sale
-                            ? $product->price - ($product->price * $product->sale / 100)
+                            ? $product->discountedUnitPrice()
                             : null;
                         $discountAmount = $salePrice !== null ? $product->price - $salePrice : 0;
                         $discountLabel = abs($discountAmount - round($discountAmount)) < 0.001
@@ -599,7 +599,7 @@
     <div class="container d-flex align-items-center justify-content-between gap-3">
         <div>
             @if ($product->sale)
-                <span class="price-current">{{ number_format($product->price - ($product->price * $product->sale / 100), 2) }} LE</span>
+                <span class="price-current">{{ number_format($product->discountedUnitPrice(), 2) }} LE</span>
             @else
                 <span class="fw-bold">{{ number_format($product->price, 2) }} LE</span>
             @endif

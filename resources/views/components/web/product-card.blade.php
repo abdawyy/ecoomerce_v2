@@ -10,7 +10,7 @@
         ? $branding->assetUrl($imagePath)
         : $branding->placeholderProductUrl();
     $salePrice = $product->sale
-        ? $product->price - ($product->price * $product->sale / 100)
+        ? $product->discountedUnitPrice()
         : null;
     $discountAmount = $salePrice !== null ? $product->price - $salePrice : 0;
     $discountLabel = abs($discountAmount - round($discountAmount)) < 0.001

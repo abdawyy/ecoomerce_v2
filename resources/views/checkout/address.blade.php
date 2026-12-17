@@ -180,9 +180,7 @@
                                             @php
                                                 $product = $item->product ?? null;
                                                 $qty = $item->quantity ?? 1;
-                                                $unit = $product
-                                                    ? ($product->price - ($product->price * ($product->sale ?? 0) / 100))
-                                                    : 0;
+                                                $unit = $product ? $product->discountedUnitPrice() : 0;
                                             @endphp
                                             @if ($product)
                                                 <div class="d-flex justify-content-between small mb-2">
