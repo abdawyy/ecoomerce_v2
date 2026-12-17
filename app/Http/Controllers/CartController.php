@@ -205,6 +205,8 @@ class CartController extends Controller
 
     public function index()
     {
+        session()->forget('initiate_checkout_pixel_sent');
+
         if (auth()->check()) {
             return $this->renderAuthCart();
         }

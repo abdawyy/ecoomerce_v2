@@ -58,6 +58,14 @@
         });
         fbq('track', eventName, data, payload.event_id ? {eventID: payload.event_id} : {});
     };
+    if (!window.__metaContactBound) {
+        window.__metaContactBound = true;
+        document.addEventListener('click', function (event) {
+            var link = event.target && event.target.closest ? event.target.closest('[data-meta-contact]') : null;
+            if (!link || typeof fbq !== 'function') return;
+            fbq('track', 'Contact');
+        });
+    }
     </script>
     <noscript><img height="1" width="1" style="display:none"
     src="https://www.facebook.com/tr?id={{ config('meta.pixel_id') }}&ev=PageView&noscript=1"

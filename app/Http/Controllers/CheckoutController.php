@@ -531,20 +531,41 @@ class CheckoutController extends Controller
             ->orderByDesc('updated_at')
             ->get();
 
-        return view('checkout.address', array_merge(
+        $data = array_merge(
             $this->checkoutViewData($cartItems, Auth::id()),
             compact('savedAddresses')
-        ));
+        );
+        $data['metaInitiateCheckout'] = $this->checkoutPixelPayload($data);
+
+        return view('checkout.address', $data);
     }
 
     private function renderGuestIndex()
     {
         [$cartItems, $subtotal] = $this->buildGuestCartViewData();
 
-        return view('checkout.address', array_merge(
+        $data = array_merge(
             $this->checkoutViewData($cartItems, null, $subtotal),
             ['savedAddresses' => collect()]
-        ));
+        );
+        $data['metaInitiateCheckout'] = $this->checkoutPixelPayload($data);
+
+        return view('checkout.address', $data);
+    }
+
+    protected function checkoutPixelPayload(array $viewData): ?array
+    {
+        $token = (string) ($viewData['checkoutToken'] ?? '');
+        if ($token === '' || session('initiate_checkout_pixel_sent') === $token) {
+            return null;
+        }
+
+        session(['initiate_checkout_pixel_sent' => $token]);
+
+        return app(MetaPixelService::class)->checkoutCustomData(
+            $viewData['cartItems'] ?? [],
+            (float) ($viewData['subtotal'] ?? 0)
+        );
     }
 
     protected function checkoutViewData($cartItems, ?int $userId, ?float $guestSubtotal = null, bool $useSavedDetails = false): array

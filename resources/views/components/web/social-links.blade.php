@@ -13,7 +13,8 @@
                rel="noopener noreferrer"
                class="{{ $linkClass }}"
                aria-label="{{ $link['label'] }}"
-               title="{{ $link['label'] }}">
+               title="{{ $link['label'] }}"
+               @if (($link['platform'] ?? '') === 'whatsapp') data-meta-contact="1" @endif>
                 <i class="bi {{ $link['icon'] }}" aria-hidden="true"></i>
             </a>
         @endforeach

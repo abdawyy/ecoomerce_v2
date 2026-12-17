@@ -54,13 +54,38 @@ class MetaPixelService
         $quantity = max(1, $quantity);
         $unit = $this->productValue($product);
 
-        return $this->customData([
+        $data = $this->customData([
             [
                 'id' => (string) $product->id,
                 'quantity' => $quantity,
                 'item_price' => $unit,
             ],
         ], $unit * $quantity, $eventId);
+
+        $name = trim((string) ($product->name ?? ''));
+        if ($name !== '') {
+            $data['content_name'] = $name;
+        }
+
+        return $data;
+    }
+
+    public function checkoutCustomData(iterable $cartItems, float $value, ?string $eventId = null): array
+    {
+        $contents = [];
+        foreach ($cartItems as $item) {
+            $product = is_object($item) ? ($item->product ?? null) : null;
+            $id = (string) ($product->id ?? (is_object($item) ? ($item->products_id ?? $item->product_id ?? '') : ''));
+            if ($id === '') {
+                continue;
+            }
+            $contents[] = [
+                'id' => $id,
+                'quantity' => max(1, (int) ($item->quantity ?? 1)),
+            ];
+        }
+
+        return $this->customData($contents, $value, $eventId);
     }
 
     public function orderCustomData(orders $order, ?string $eventId = null): array

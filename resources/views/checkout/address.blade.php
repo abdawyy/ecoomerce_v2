@@ -375,5 +375,14 @@
         });
     })();
 </script>
+@if (!empty($metaInitiateCheckout))
+    @push('scripts')
+        <script>
+            if (typeof window.trackMeta === 'function') {
+                window.trackMeta('InitiateCheckout', @json($metaInitiateCheckout));
+            }
+        </script>
+    @endpush
+@endif
 
 </x-web.layout>

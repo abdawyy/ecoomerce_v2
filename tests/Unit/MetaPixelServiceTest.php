@@ -14,12 +14,13 @@ class MetaPixelServiceTest extends TestCase
     public function test_product_custom_data_uses_product_id_not_variant(): void
     {
         $service = new MetaPixelService;
-        $product = new products(['price' => 200, 'sale' => 10]);
+        $product = new products(['name' => 'Linen Dress', 'price' => 200, 'sale' => 10]);
         $product->id = 42;
 
         $payload = $service->productCustomData($product, 2, 'evt-1');
 
         $this->assertSame(['42'], $payload['content_ids']);
+        $this->assertSame('Linen Dress', $payload['content_name']);
         $this->assertSame('product', $payload['content_type']);
         $this->assertSame('EGP', $payload['currency']);
         $this->assertSame(360.0, $payload['value']);

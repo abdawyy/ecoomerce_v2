@@ -835,11 +835,9 @@ class ProductController extends Controller
             $payload = $meta->productCustomData($product, 1);
             if ($sendCapi) {
                 $meta->sendCapi('ViewContent', $payload, $request);
-
-                return $payload;
             }
 
-            return [];
+            return $payload;
         } catch (\Throwable $e) {
             report($e);
 
