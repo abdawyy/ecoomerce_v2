@@ -16,7 +16,10 @@ class GuestCartMergeService
             return;
         }
 
-        foreach ($sessionCart as $item) {
+        $remaining = [];
+        $blockedHidden = false;
+
+        foreach ($sessionCart as $key => $item) {
             $productId = $item['product_id'] ?? null;
             $sizeId = $item['size_id'] ?? null;
             $quantity = (int) ($item['quantity'] ?? 0);
@@ -35,6 +38,12 @@ class GuestCartMergeService
                 ->first();
 
             if (! $productItem) {
+                continue;
+            }
+
+            if (! $productItem->isVisible()) {
+                $remaining[$key] = $item;
+                $blockedHidden = true;
                 continue;
             }
 
@@ -66,6 +75,14 @@ class GuestCartMergeService
             }
         }
 
-        session()->forget('cart');
+        if ($remaining !== []) {
+            session()->put('cart', $remaining);
+        } else {
+            session()->forget('cart');
+        }
+
+        if ($blockedHidden) {
+            session()->flash('error', __('cart.size_unavailable'));
+        }
     }
 }

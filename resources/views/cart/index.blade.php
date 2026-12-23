@@ -1,51 +1,75 @@
 @php
     $locale = app()->getLocale();
 
-    function getProductFromCartItem($item)
-    {
-        if ($item instanceof \App\Models\shoppingCart) {
-            return $item->product;
-        } elseif (is_array($item)) {
-            return \App\Models\products::find($item['product_id']);
-        } elseif (is_object($item)) {
-            return \App\Models\products::find($item->product->id ?? null);
+    if (! function_exists('getProductFromCartItem')) {
+        function getProductFromCartItem($item)
+        {
+            if ($item instanceof \App\Models\shoppingCart) {
+                return $item->product;
+            } elseif (is_array($item)) {
+                return \App\Models\products::find($item['product_id']);
+            } elseif (is_object($item)) {
+                return \App\Models\products::find($item->product->id ?? null);
+            }
+
+            return null;
         }
-
-        return null;
     }
 
-    function getProductItemSize($item) {
-        $sizeId = is_array($item) ? ($item['size_id'] ?? null) : ($item->size_id ?? null);
-        $productItem = \App\Models\productItems::find($sizeId);
-        return $productItem?->size ?? '-';
-    }
-
-    function getCartQuantity($item) {
-        return $item instanceof \App\Models\shoppingCart
-            ? $item->quantity
-            : ($item->quantity ?? 1);
-    }
-
-    function getCartStock($item) {
-        if ($item instanceof \App\Models\shoppingCart) {
-            return max(0, (int) ($item->productItems->quantity ?? 0));
+    if (! function_exists('getProductItemSize')) {
+        function getProductItemSize($item) {
+            $sizeId = is_array($item) ? ($item['size_id'] ?? null) : ($item->size_id ?? null);
+            $productItem = \App\Models\productItems::find($sizeId);
+            return $productItem?->size ?? '-';
         }
-
-        $sizeId = is_array($item) ? ($item['size_id'] ?? null) : ($item->size_id ?? null);
-        $productItem = \App\Models\productItems::find($sizeId);
-
-        return max(0, (int) ($productItem->quantity ?? 0));
     }
 
-    function getCartItemPrice($product, $quantity) {
-        if (! $product) {
-            return 0;
+    if (! function_exists('getCartQuantity')) {
+        function getCartQuantity($item) {
+            return $item instanceof \App\Models\shoppingCart
+                ? $item->quantity
+                : ($item->quantity ?? 1);
         }
+    }
 
-        return $product->discountedUnitPrice() * $quantity;
+    if (! function_exists('getCartStock')) {
+        function getCartStock($item) {
+            if ($item instanceof \App\Models\shoppingCart) {
+                return max(0, (int) ($item->productItems->quantity ?? 0));
+            }
+
+            $sizeId = is_array($item) ? ($item['size_id'] ?? null) : ($item->size_id ?? null);
+            $productItem = \App\Models\productItems::find($sizeId);
+
+            return max(0, (int) ($productItem->quantity ?? 0));
+        }
+    }
+
+    if (! function_exists('cartItemSizeUnavailable')) {
+        function cartItemSizeUnavailable($item) {
+            if ($item instanceof \App\Models\shoppingCart) {
+                return $item->productItems && ! $item->productItems->isVisible();
+            }
+
+            $sizeId = is_array($item) ? ($item['size_id'] ?? null) : ($item->size_id ?? null);
+            $productItem = \App\Models\productItems::find($sizeId);
+
+            return $productItem && ! $productItem->isVisible();
+        }
+    }
+
+    if (! function_exists('getCartItemPrice')) {
+        function getCartItemPrice($product, $quantity) {
+            if (! $product) {
+                return 0;
+            }
+
+            return $product->discountedUnitPrice() * $quantity;
+        }
     }
 
     $isGuestCart = ! auth()->check();
+    $cartHasUnavailableSize = collect($cartItems)->contains(fn ($item) => cartItemSizeUnavailable($item));
 @endphp
 
 <x-web.layout :seo="$seo ?? null" :title="__('cart.title')">
@@ -59,6 +83,10 @@
                 {{ __('cart.guest_cart_hint') }}
                 <a href="{{ route('login') }}" class="fw-bold">{{ __('cart.login_to_save') }}</a>
             </div>
+        @endif
+
+        @if ($cartHasUnavailableSize)
+            <div class="alert alert-danger mb-4">{{ __('cart.size_unavailable') }}</div>
         @endif
 
         <div class="row pt-2">
@@ -81,6 +109,7 @@
                         $stock = getCartStock($item);
                         $priceTotal = getCartItemPrice($product, $quantity);
                         $size = getProductItemSize($item);
+                        $sizeUnavailable = cartItemSizeUnavailable($item);
                     @endphp
                     <div class="card mb-3 shadow-sm rounded-3 border-0">
                         <div class="card-body p-3">
@@ -99,6 +128,9 @@
                                                 &middot;
                                                 <span>{{ __('cart.size') }}: {{ $size }}</span>
                                             </div>
+                                            @if ($sizeUnavailable)
+                                                <div class="text-danger small mt-1">{{ __('cart.size_unavailable') }}</div>
+                                            @endif
                                         </div>
                                         <div class="text-end mt-2 mt-md-0">
                                             <h5 class="fw-bolder mb-0">LE {{ number_format($priceTotal, 2) }}</h5>
@@ -107,7 +139,9 @@
 
                                     <div class="d-flex justify-content-between align-items-center mt-3">
                                         <div>
-                                            @if (!$isGuestItem)
+                                            @if ($sizeUnavailable)
+                                                <span class="text-muted small">{{ __('cart.quantity') }}: {{ $quantity }}</span>
+                                            @elseif (!$isGuestItem)
                                                 <form action="{{ route('cart.update', $item->id) }}" method="POST" class="d-flex align-items-center gap-1 qty-update-form">
                                                     @csrf
                                                     <button type="button" class="btn btn-outline-secondary cart-qty-btn qty-minus" data-target="qty-{{ $item->id }}">−</button>
@@ -206,9 +240,13 @@
                                     <h6 class="fw-bolder mb-0">LE {{ number_format($total, 2) }}</h6>
                                 </div>
 
-                                <a href="{{ route('checkout') }}" class="btn btn-primary w-100 mt-3 py-2">
-                                    {{ __('cart.checkout') }}
-                                </a>
+                                @if ($cartHasUnavailableSize)
+                                    <div class="alert alert-danger mt-3 mb-0">{{ __('cart.size_unavailable') }}</div>
+                                @else
+                                    <a href="{{ route('checkout') }}" class="btn btn-primary w-100 mt-3 py-2">
+                                        {{ __('cart.checkout') }}
+                                    </a>
+                                @endif
                                 <p class="cart-trust-line mb-0">{{ __('cart.trust_line') }}</p>
                             </div>
                         </div>

@@ -83,6 +83,13 @@ class CartController extends Controller
             ], 422));
         }
 
+        if (! $productItem->isVisible()) {
+            abort(response()->json([
+                'success' => false,
+                'message' => __('cart.size_unavailable'),
+            ], 422));
+        }
+
         return $productItem;
     }
 
@@ -307,6 +314,13 @@ class CartController extends Controller
             ->where('user_id', auth()->id())
             ->get();
 
+        [$guestLeftovers] = $this->buildGuestCartViewData();
+        if ($guestLeftovers->isNotEmpty()) {
+            $cartItems = $cartItems->concat($guestLeftovers);
+        }
+
+        $this->flashIfCartHasHiddenSize($cartItems);
+
         return view('cart.index', array_merge(
             $this->cartTotals(auth()->id()),
             compact('cartItems')
@@ -316,6 +330,8 @@ class CartController extends Controller
     private function renderGuestCart()
     {
         [$cartItems] = $this->buildGuestCartViewData();
+
+        $this->flashIfCartHasHiddenSize($cartItems);
 
         return view('cart.index', array_merge(
             $this->cartTotals(null),
@@ -409,6 +425,10 @@ class CartController extends Controller
             return redirect()->back()->with('error', __('cart.unavailable'));
         }
 
+        if (! $productItem->isVisible()) {
+            return redirect()->back()->with('error', __('cart.size_unavailable'));
+        }
+
         if ((int) $request->quantity > (int) $productItem->quantity) {
             return redirect()->back()->with('error', __('cart.stock_limit', ['count' => $productItem->quantity]));
         }
@@ -436,6 +456,9 @@ class CartController extends Controller
             ->first();
 
         $product = $productItem?->products;
+        if ($productItem && ! $productItem->isVisible()) {
+            return redirect()->back()->with('error', __('cart.size_unavailable'));
+        }
         if (! $productItem || ! $product || ! $product->isSellable() || (int) $request->quantity > (int) $productItem->quantity) {
             return redirect()->back()->with('error', __('cart.stock_limit', ['count' => $productItem->quantity ?? 0]));
         }
@@ -444,5 +467,23 @@ class CartController extends Controller
         Session::put('cart', $guestCart);
 
         return redirect()->back()->with('success', __('cart.quantity_updated'));
+    }
+
+    private function flashIfCartHasHiddenSize($cartItems): void
+    {
+        foreach ($cartItems as $item) {
+            $sizeId = $item instanceof shoppingCart
+                ? $item->size_id
+                : ($item->size_id ?? null);
+            $productItem = $item instanceof shoppingCart
+                ? $item->productItems
+                : productItems::find($sizeId);
+
+            if ($productItem && ! $productItem->isVisible()) {
+                session()->now('error', __('cart.size_unavailable'));
+
+                return;
+            }
+        }
     }
 }

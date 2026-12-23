@@ -55,6 +55,10 @@ class CheckoutController extends Controller
         } catch (\Throwable) {
         }
 
+        if ($redirect = $this->redirectIfCartHasHiddenSize()) {
+            return $redirect;
+        }
+
         if (auth()->check()) {
             return $this->renderAuthIndex();
         }
@@ -76,6 +80,10 @@ class CheckoutController extends Controller
             'payment_method.required' => __('checkout.payment_required'),
             'payment_method.in' => __('checkout.payment_required'),
         ]);
+
+        if ($redirect = $this->redirectIfCartHasHiddenSize()) {
+            return $redirect;
+        }
 
         if ($redirect = $this->redirectIfCartExceedsStock()) {
             return $redirect;
@@ -99,6 +107,10 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index')->with('error', __('checkout.cart_empty'));
         }
 
+        if ($redirect = $this->redirectIfCartHasHiddenSize()) {
+            return $redirect;
+        }
+
         $validated = $request->validate($this->checkoutFieldRules($guest), $this->checkoutFieldMessages());
         session(['checkout_details' => $validated]);
 
@@ -117,6 +129,10 @@ class CheckoutController extends Controller
                 return redirect()->route('cart.index')->with('error', __('checkout.cart_empty'));
             }
 
+            if ($redirect = $this->redirectIfCartHasHiddenSize()) {
+                return $redirect;
+            }
+
             $cartItems = shoppingCart::with('product.productImages', 'productItems')
                 ->where('user_id', Auth::id())
                 ->get();
@@ -126,6 +142,10 @@ class CheckoutController extends Controller
 
         if (! $this->cartHasItems(null, true)) {
             return redirect()->route('cart.index')->with('error', __('checkout.cart_empty'));
+        }
+
+        if ($redirect = $this->redirectIfCartHasHiddenSize()) {
+            return $redirect;
         }
 
         [$cartItems, $subtotal] = $this->buildGuestCartViewData();
@@ -189,6 +209,30 @@ class CheckoutController extends Controller
             'phone_number.required' => __('checkout.phone_invalid'),
             'phone_number.regex' => __('checkout.phone_invalid'),
         ];
+    }
+
+    protected function redirectIfCartHasHiddenSize()
+    {
+        if (Auth::check()) {
+            $lines = shoppingCart::with('productItems')->where('user_id', Auth::id())->get();
+            foreach ($lines as $line) {
+                if ($line->productItems && ! $line->productItems->isVisible()) {
+                    return redirect()->route('cart.index')->with('error', __('cart.size_unavailable'));
+                }
+            }
+        }
+
+        foreach (session('cart', []) as $line) {
+            $item = productItems::query()
+                ->where('id', $line['size_id'] ?? 0)
+                ->where('products_id', $line['product_id'] ?? 0)
+                ->first();
+            if ($item && ! $item->isVisible()) {
+                return redirect()->route('cart.index')->with('error', __('cart.size_unavailable'));
+            }
+        }
+
+        return null;
     }
 
     protected function redirectIfCartExceedsStock()
@@ -280,6 +324,10 @@ class CheckoutController extends Controller
             report($e);
             session(['checkout_token' => Str::uuid()->toString()]);
 
+            if ($redirect = $this->redirectIfCartHasHiddenSize()) {
+                return $redirect;
+            }
+
             return redirect()->back()->withInput()->with('error', __('checkout.place_failed'));
         }
 
@@ -347,6 +395,10 @@ class CheckoutController extends Controller
             report($e);
             session(['checkout_token' => Str::uuid()->toString()]);
 
+            if ($redirect = $this->redirectIfCartHasHiddenSize()) {
+                return $redirect;
+            }
+
             return redirect()->back()->withInput()->with('error', __('checkout.place_failed'));
         }
 
@@ -374,7 +426,8 @@ class CheckoutController extends Controller
             return count(session()->get('cart', [])) > 0;
         }
 
-        return shoppingCart::where('user_id', $userId)->exists();
+        return shoppingCart::where('user_id', $userId)->exists()
+            || count(session()->get('cart', [])) > 0;
     }
 
     protected function completeOrder(int $orderId, float $total, $deliveryFees)

@@ -237,6 +237,10 @@ class orders extends Model
                 throw new \Exception('Product item not found.');
             }
 
+            if (! $productItem->isVisible()) {
+                throw new \Exception(__('cart.size_unavailable'));
+            }
+
             if ($productItem->quantity < $quantity) {
                 throw new \Exception("Insufficient stock for {$product->name}. Only {$productItem->quantity} available.");
             }

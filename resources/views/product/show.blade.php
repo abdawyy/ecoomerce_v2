@@ -400,7 +400,10 @@
             <div class="col-12 col-lg-6">
                 <div class="content-card p-4 p-md-5">
                     <div class="d-flex align-items-center justify-content-between mb-3">
-                        @php $totalQuantity = $product->productItems->sum('quantity'); @endphp
+                        @php
+                            $visibleItems = $product->productItems->filter(fn ($item) => $item->isVisible());
+                            $totalQuantity = $visibleItems->sum('quantity');
+                        @endphp
                         <span class="stock-badge {{ $totalQuantity <= 0 ? 'is-out' : '' }}"
                             id="stock-badge"
                             data-in-stock="{{ __('web.in_stock') }}"
@@ -451,14 +454,14 @@
                     <div class="mb-4">
                         <div class="d-flex align-items-center justify-content-between gap-3 mb-2">
                             <p class="section-title mb-0">{{ __('web.size') }}</p>
-                            @if ($sizeChartUrl && $product->productItems->isNotEmpty())
+                            @if ($sizeChartUrl && $visibleItems->isNotEmpty())
                                 <button type="button" class="size-guide-link" data-bs-toggle="modal" data-bs-target="#sizeChartModal">
                                     {{ __('guides.size_guide') }}
                                 </button>
                             @endif
                         </div>
                         <div class="d-flex flex-wrap gap-2">
-                            @foreach ($product->productItems as $productItem)
+                            @foreach ($visibleItems as $productItem)
                                 <input type="radio" class="btn-check" name="productItem_id" id="size_{{ $productItem->id }}"
                                        value="{{ $productItem->id }}" data-qty="{{ (int) $productItem->quantity }}"
                                        {{ $productItem->quantity <= 0 ? 'disabled' : '' }}>
@@ -579,7 +582,7 @@
     </div>
 </section>
 
-@if ($sizeChartUrl && $product->productItems->isNotEmpty())
+@if ($sizeChartUrl && $product->productItems->filter(fn ($item) => $item->isVisible())->isNotEmpty())
     <div class="modal fade size-chart-modal" id="sizeChartModal" tabindex="-1" aria-labelledby="sizeChartTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
             <div class="modal-content size-chart-sheet">

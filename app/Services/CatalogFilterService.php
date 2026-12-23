@@ -348,6 +348,7 @@ class CatalogFilterService
             ->all();
 
         $sizes = productItems::query()
+            ->visible()
             ->whereHas('products', fn ($query) => $query->sellable())
             ->distinct()
             ->orderBy('size')

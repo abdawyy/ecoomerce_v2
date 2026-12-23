@@ -37,6 +37,7 @@ return [
     'item_not_found' => 'Item not found in cart.',
     'unavailable' => 'This product is not available.',
     'size_not_found' => 'Product size not found.',
+    'size_unavailable' => 'This size is no longer available.',
     'add_error' => 'An error occurred while adding the product to the cart.',
     'added' => 'Product added to cart successfully.',
     'quantity_updated_item' => 'Product quantity updated successfully.',

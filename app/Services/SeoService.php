@@ -148,7 +148,7 @@ class SeoService
     {
         $price = $product->discountedUnitPrice();
         $inStock = $product->productItems
-            ? $product->productItems->contains(fn ($item) => (int) $item->quantity > 0)
+            ? $product->productItems->contains(fn ($item) => $item->isVisible() && (int) $item->quantity > 0)
             : false;
 
         return [

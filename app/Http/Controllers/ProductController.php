@@ -212,9 +212,10 @@ class ProductController extends Controller
      */
     protected function availableProductSizes(?products $model = null): array
     {
-        $defaults = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4XL', '5XL', '6XL', 'S/M', 'L/XL', '10', '12', '14'];
+        $defaults = ['S', 'M', 'L', 'XL'];
 
         $fromCatalog = productItems::query()
+            ->visible()
             ->whereNotNull('size')
             ->where('size', '!=', '')
             ->distinct()
@@ -222,7 +223,9 @@ class ProductController extends Controller
             ->pluck('size')
             ->all();
 
-        $fromProduct = $model?->productItems?->pluck('size')->filter()->all() ?? [];
+        $fromProduct = $model?->productItems
+            ? $model->productItems->filter(fn ($item) => $item->isVisible())->pluck('size')->filter()->all()
+            : [];
 
         return collect($defaults)
             ->merge($fromCatalog)
@@ -259,10 +262,11 @@ class ProductController extends Controller
     public function saveProductItems($quantities, $model)
     {
         $submitted = [];
+        $hiddenSizes = $this->hiddenProductSizes($model);
 
         foreach ($quantities as $size => $quantity) {
             $size = trim((string) $size);
-            if ($size === '') {
+            if ($size === '' || in_array($size, $hiddenSizes, true)) {
                 continue;
             }
 
@@ -283,10 +287,31 @@ class ProductController extends Controller
         }
 
         $existing = $model->productItems();
+        if (Schema::hasColumn('product_items', 'is_visible')) {
+            $existing->where('is_visible', 1);
+        }
         if ($submitted !== []) {
             $existing->whereNotIn('size', $submitted);
         }
         $existing->update(['quantity' => 0]);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function hiddenProductSizes($model): array
+    {
+        if (! Schema::hasColumn('product_items', 'is_visible')) {
+            return [];
+        }
+
+        return $model->productItems()
+            ->get()
+            ->filter(fn ($item) => ! $item->isVisible())
+            ->map(fn ($item) => (string) $item->size)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     protected function syncSizeChart(Request $request, products $model, array &$stored): ?string
@@ -561,7 +586,7 @@ class ProductController extends Controller
             'category',
             'type',
             'season',
-            'productItems',
+            'productItems' => fn ($q) => $q->visible(),
             'productImages',
         ])->sellable();
 
@@ -650,20 +675,20 @@ class ProductController extends Controller
 
         if ($sizes !== []) {
             $query->whereHas('productItems', function ($q) use ($sizes) {
-                $q->whereIn('size', $sizes);
+                $q->visible()->whereIn('size', $sizes);
             });
         }
 
         $stock_status = count($stockStatuses) === 1 ? $stockStatuses[0] : null;
         if ($stock_status === 'in_stock') {
             $query->whereHas('productItems', function ($q) {
-                $q->where('quantity', '>', 0);
+                $q->visible()->where('quantity', '>', 0);
             });
         } elseif ($stock_status === 'out_of_stock') {
             $query->where(function ($q) {
-                $q->whereDoesntHave('productItems')
+                $q->whereDoesntHave('productItems', fn ($visible) => $visible->visible())
                   ->orWhereHas('productItems', function ($q2) {
-                      $q2->where('quantity', '<=', 0);
+                      $q2->visible()->where('quantity', '<=', 0);
                   });
             });
         }
@@ -847,7 +872,13 @@ class ProductController extends Controller
 
     protected function findActiveProductQuery()
     {
-        return products::with(['category', 'type', 'season', 'productItems', 'productImages'])->sellable();
+        return products::with([
+            'category',
+            'type',
+            'season',
+            'productItems' => fn ($q) => $q->visible(),
+            'productImages',
+        ])->sellable();
     }
     public function deleteImage($id)
     {
