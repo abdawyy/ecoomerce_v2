@@ -714,35 +714,50 @@ class BostaIntegrationTest extends TestCase
     public function test_unmatched_area_does_not_guess_a_district_or_ship(): void
     {
         config(['services.bosta.fulfillment_key' => 'boost-test']);
-        Http::fake([
-            'api-fulfillment.bosta.co/api/v1/inventory/products/*' => Http::response([
-                'data' => ['skuCode' => 'TL-1', 'availableQuantity' => 9],
-            ], 200),
-            'api-fulfillment.bosta.co/api/v1/zones' => Http::response([
-                'data' => [[
-                    'cityId' => 'city-1',
-                    'cityName' => 'Cairo',
-                    'districts' => [[
-                        'districtId' => 'dist-1',
-                        'districtName' => 'Abdeen',
-                        'dropOffAvailability' => true,
+
+        foreach (['Zamalek', ''] as $index => $area) {
+            $this->fakeBosta([
+                'api-fulfillment.bosta.co/api/v1/inventory/products/*' => Http::response([
+                    'data' => ['skuCode' => 'TL-1', 'availableQuantity' => 9],
+                ], 200),
+                'api-fulfillment.bosta.co/api/v1/zones' => Http::response([
+                    'data' => [[
+                        'cityId' => 'city-1',
+                        'cityName' => 'Cairo',
+                        'districts' => [[
+                            'districtId' => 'dist-1',
+                            'districtName' => 'Abdeen',
+                            'dropOffAvailability' => true,
+                        ]],
                     ]],
-                ]],
-            ], 200),
-            'app.bosta.co/*' => Http::response([
-                'data' => ['_id' => 'del-ship', 'trackingNumber' => '88001'],
-            ], 200),
-        ]);
+                ], 200),
+                'app.bosta.co/*' => Http::response([
+                    'data' => ['_id' => 'del-ship-'.$index, 'trackingNumber' => '8800'.$index],
+                ], 200),
+            ]);
+            Cache::forget('bosta.ff.zones');
 
-        $order = $this->fulfillmentReadyOrder('Zamalek');
-        app(BostaLogistics::class)->createForOrder($order->fresh(['orderItems.product', 'address', 'cities', 'payments']));
+            $order = $this->fulfillmentReadyOrder($area);
+            app(BostaLogistics::class)->createForOrder($order->fresh(['orderItems.product', 'address', 'cities', 'payments']));
 
-        $fresh = $order->fresh();
-        $this->assertNull($fresh->bosta_delivery_id);
-        $this->assertNull($fresh->bosta_tracking_number);
-        $this->assertStringContainsString('Correct the area', (string) $fresh->bosta_error);
-        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/orders') && $request->method() === 'POST');
-        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/deliveries'));
+            $fresh = $order->fresh();
+            $this->assertSame('8800'.$index, $fresh->bosta_tracking_number);
+            $this->assertSame('del-ship-'.$index, $fresh->bosta_delivery_id);
+            $this->assertNull($fresh->bosta_error);
+            Http::assertNotSent(fn ($request) => str_contains($request->url(), '/orders') && $request->method() === 'POST');
+            Http::assertSent(function ($request) {
+                if (! str_contains($request->url(), '/deliveries') || $request->method() !== 'POST') {
+                    return false;
+                }
+
+                $dropOff = $request->data()['dropOffAddress'] ?? [];
+
+                return ($dropOff['city'] ?? null) === 'Cairo'
+                    && ($dropOff['firstLine'] ?? null) === '12 Nile St'
+                    && ! array_key_exists('districtId', $dropOff)
+                    && ! array_key_exists('zoneId', $dropOff);
+            });
+        }
     }
 
     public function test_checkout_asks_for_an_area_that_matches_a_bosta_district(): void
@@ -761,33 +776,47 @@ class BostaIntegrationTest extends TestCase
             ], 200),
         ]);
 
-        $user = User::factory()->create(['is_active' => 1]);
         $product = $this->makeProduct();
-        $size = $this->makeSize($product);
+        $size = $this->makeSize($product, ['quantity' => 5]);
         $city = $this->makeCity(['name' => 'Cairo']);
-        shoppingCart::create([
-            'user_id' => $user->id,
-            'products_id' => $product->id,
-            'size_id' => $size->id,
-            'quantity' => 1,
-        ]);
 
-        $this->actingAs($user)
-            ->withSession(['checkout_token' => 'tok-area'])
-            ->from(route('checkout.index'))
-            ->post(route('checkout.order'), [
-                'checkout_token' => 'tok-area',
+        foreach ([null, 'HTD'] as $index => $area) {
+            $user = User::factory()->create(['is_active' => 1, 'name' => 'Nour Gaser']);
+            shoppingCart::create([
+                'user_id' => $user->id,
+                'products_id' => $product->id,
+                'size_id' => $size->id,
+                'quantity' => 1,
+            ]);
+
+            $this->actingAs($user)
+                ->get(route('checkout.index'))
+                ->assertOk()
+                ->assertDontSee('name="country"', false)
+                ->assertDontSee('id="country"', false);
+
+            $payload = [
+                'checkout_token' => 'tok-area-'.$index,
                 'full_name' => 'Nour Gaser',
                 'address_line1' => '12 Nile St',
                 'city' => $city->id,
-                'country' => 'Zamalek',
                 'phone_number' => '01023973877',
                 'payment_method' => 'cash',
-            ])
-            ->assertRedirect(route('checkout.index'))
-            ->assertSessionHasErrors('country');
+            ];
+            if ($area !== null) {
+                $payload['country'] = $area;
+            }
 
-        $this->assertSame(0, orders::query()->count());
+            $this->actingAs($user)
+                ->withSession(['checkout_token' => 'tok-area-'.$index])
+                ->post(route('checkout.order'), $payload)
+                ->assertRedirect();
+
+            $order = orders::query()->where('user_id', $user->id)->firstOrFail();
+            $this->assertNull($order->address?->country);
+        }
+
+        $this->assertSame(2, orders::query()->count());
     }
 
     protected function makeAdmin(string $username = 'statusadmin'): Admin

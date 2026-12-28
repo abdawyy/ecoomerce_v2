@@ -53,7 +53,6 @@
                                                         data-line1="{{ $address->address_line1 }}"
                                                         data-line2="{{ $address->address_line2 }}"
                                                         data-city="{{ $address->city }}"
-                                                        data-country="{{ $address->country }}"
                                                         data-phone="{{ $address->phone_number }}"
                                                         {{ (string) old('saved_address_id') === (string) $address->id ? 'selected' : '' }}>
                                                         {{ $address->address_line1 }}@if($address->is_default) ★@endif
@@ -125,14 +124,6 @@
                                             @endforeach
                                         </select>
                                         @error('city')<div class="text-danger small">{{ $message }}</div>@enderror
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label for="country" class="form-label">{{ __('checkout.country') }}</label>
-                                        <input type="text" name="country" id="country"
-                                               class="form-control @error('country') is-invalid @enderror"
-                                               value="{{ old('country') }}">
-                                        @error('country')<div class="text-danger small">{{ $message }}</div>@enderror
                                     </div>
 
                                     <div class="col-md-6">
@@ -309,7 +300,7 @@
 
         const draftKey = 'checkout-address-draft';
         const skipDraftRestore = @json(session()->hasOldInput());
-        const draftFields = ['email', 'full_name', 'address_line_1', 'address_line_2', 'city', 'country', 'phone_number', 'promo_code', 'saved_address_id'];
+        const draftFields = ['email', 'full_name', 'address_line_1', 'address_line_2', 'city', 'phone_number', 'promo_code', 'saved_address_id'];
 
         function collectDraft() {
             const data = {};
@@ -360,7 +351,6 @@
             if (savedIdInput) savedIdInput.value = opt.value;
             document.getElementById('address_line_1').value = opt.dataset.line1 || '';
             document.getElementById('address_line_2').value = opt.dataset.line2 || '';
-            document.getElementById('country').value = opt.dataset.country || '';
             document.getElementById('phone_number').value = opt.dataset.phone || '';
             if (opt.dataset.city && citySelect) {
                 citySelect.value = opt.dataset.city;

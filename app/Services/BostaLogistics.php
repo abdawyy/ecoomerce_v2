@@ -16,7 +16,8 @@ class BostaLogistics
     {
         if ($this->fulfillment->canFulfill($order)) {
             $outcome = $this->fulfillment->createForOrder($order);
-            if ($outcome !== BostaFulfillmentService::OUTCOME_REJECTED) {
+            if ($outcome !== BostaFulfillmentService::OUTCOME_REJECTED
+                && $outcome !== BostaFulfillmentService::OUTCOME_AREA) {
                 return;
             }
         }
