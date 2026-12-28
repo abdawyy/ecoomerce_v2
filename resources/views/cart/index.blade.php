@@ -119,7 +119,7 @@
                                     <x-branding.product-image :product="$product" class="img-fluid" style="max-height:100%; max-width:100%;" />
                                 </div>
 
-                                <div class="flex-grow-1 w-100">
+                                <div class="flex-grow-1 cart-item-details">
                                     <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between">
                                         <div class="me-2">
                                             <h5 class="card-title mb-1">{{ $product->name ?? 'Product' }}</h5>
@@ -137,12 +137,12 @@
                                         </div>
                                     </div>
 
-                                    <div class="d-flex justify-content-between align-items-center mt-3">
-                                        <div>
+                                    <div class="cart-item-actions d-flex flex-wrap justify-content-between align-items-center mt-3">
+                                        <div class="cart-item-qty">
                                             @if ($sizeUnavailable)
                                                 <span class="text-muted small">{{ __('cart.quantity') }}: {{ $quantity }}</span>
                                             @elseif (!$isGuestItem)
-                                                <form action="{{ route('cart.update', $item->id) }}" method="POST" class="d-flex align-items-center gap-1 qty-update-form">
+                                                <form action="{{ route('cart.update', $item->id) }}" method="POST" class="d-flex flex-wrap align-items-center gap-1 qty-update-form">
                                                     @csrf
                                                     <button type="button" class="btn btn-outline-secondary cart-qty-btn qty-minus" data-target="qty-{{ $item->id }}">−</button>
                                                     <input type="number" name="quantity" id="qty-{{ $item->id }}" value="{{ $quantity }}" min="1" max="{{ $stock }}" data-stock-message="{{ __('cart.stock_limit', ['count' => $stock]) }}" class="form-control form-control-sm text-center" style="width:52px">
@@ -150,7 +150,7 @@
                                                     <button type="submit" class="btn btn-sm btn-outline-dark ms-1" formnovalidate>{{ __('cart.update') }}</button>
                                                 </form>
                                             @else
-                                                <form action="{{ route('cart.guest.update', $item->key) }}" method="POST" class="d-flex align-items-center gap-1 qty-update-form">
+                                                <form action="{{ route('cart.guest.update', $item->key) }}" method="POST" class="d-flex flex-wrap align-items-center gap-1 qty-update-form">
                                                     @csrf
                                                     <button type="button" class="btn btn-outline-secondary cart-qty-btn qty-minus" data-target="qty-g-{{ $loop->index }}">−</button>
                                                     <input type="number" name="quantity" id="qty-g-{{ $loop->index }}" value="{{ $quantity }}" min="1" max="{{ $stock }}" data-stock-message="{{ __('cart.stock_limit', ['count' => $stock]) }}" class="form-control form-control-sm text-center" style="width:52px">
@@ -159,7 +159,7 @@
                                                 </form>
                                             @endif
                                         </div>
-                                        <div>
+                                        <div class="cart-item-delete">
                                             @if (!$isGuestItem)
                                                 <form action="{{ route('cart.delete', $item->id) }}" method="POST" class="d-inline cart-delete-form" data-storefront-confirm="{{ __('cart.remove_confirm') }}" data-storefront-confirm-danger>
                                                     @csrf

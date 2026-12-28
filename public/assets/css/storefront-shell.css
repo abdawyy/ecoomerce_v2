@@ -1527,6 +1527,32 @@ a.checkout-step-link:hover .checkout-step-label {
     justify-content: center;
 }
 
+.cart-item-details {
+    min-width: 0;
+}
+
+.cart-item-actions {
+    gap: 0.5rem;
+}
+
+.cart-item-qty,
+.qty-update-form {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.cart-item-delete {
+    flex-shrink: 0;
+}
+
+.cart-item-delete .btn {
+    min-width: 36px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .cart-trust-line {
     font-size: 0.8rem;
     color: var(--brand-muted);

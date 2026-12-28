@@ -358,11 +358,21 @@
             }
         });
 
+        const submitLabel = @json(__('checkout.continue_to_payment'));
+
+        function restoreSubmitButton() {
+            if (!submitBtn) return;
+            submitBtn.disabled = false;
+            submitBtn.textContent = submitLabel;
+        }
+
         form?.addEventListener('submit', function () {
             if (!submitBtn) return;
             submitBtn.disabled = true;
             submitBtn.textContent = @json(__('checkout.continuing'));
         });
+
+        window.addEventListener('pageshow', restoreSubmitButton);
     })();
 </script>
 @if (!empty($metaInitiateCheckout))

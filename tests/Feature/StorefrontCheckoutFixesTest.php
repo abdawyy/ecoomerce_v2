@@ -374,4 +374,58 @@ class StorefrontCheckoutFixesTest extends TestCase
             'phone_number' => '01012345678',
         ])->assertRedirect(route('checkout.payment'));
     }
+
+    public function test_checkout_pages_restore_submit_buttons_after_back(): void
+    {
+        $product = $this->makeProduct();
+        $size = $this->makeSize($product);
+        $city = $this->makeCity();
+
+        $this->withSession([
+            'cart' => $this->guestCartPayload($product, $size, 1),
+            'checkout_token' => 'tok-back',
+        ])->get(route('checkout.index'))
+            ->assertOk()
+            ->assertSee('id="checkout-submit-btn"', false)
+            ->assertSee("window.addEventListener('pageshow', restoreSubmitButton)", false)
+            ->assertSee('submitBtn.disabled = false', false)
+            ->assertSee(__('checkout.continue_to_payment'), false);
+
+        $this->withSession([
+            'cart' => $this->guestCartPayload($product, $size, 1),
+            'checkout_token' => 'tok-back',
+        ])->post(route('checkout.payment.store'), [
+            'checkout_token' => 'tok-back',
+            'email' => 'buyer@example.com',
+            'full_name' => 'Nour Gaser',
+            'address_line1' => '12 Nile St',
+            'city' => $city->id,
+            'phone_number' => '01012345678',
+        ])->assertRedirect(route('checkout.payment'));
+
+        $this->get(route('checkout.payment'))
+            ->assertOk()
+            ->assertSee('id="checkout-pay-btn"', false)
+            ->assertSee("window.addEventListener('pageshow', restoreSubmitButton)", false)
+            ->assertSee('submitBtn.disabled = false', false)
+            ->assertSee(__('checkout.confirm'), false);
+    }
+
+    public function test_cart_page_keeps_the_delete_control_in_a_wrapping_row(): void
+    {
+        $product = $this->makeProduct();
+        $size = $this->makeSize($product);
+
+        $this->withSession([
+            'cart' => $this->guestCartPayload($product, $size, 1),
+        ])->get(route('cart.index'))
+            ->assertOk()
+            ->assertSee('cart-item-details', false)
+            ->assertSee('cart-item-actions d-flex flex-wrap', false)
+            ->assertSee('cart-item-delete', false)
+            ->assertSee('cart-delete-form', false)
+            ->assertSee('fa-trash-can', false)
+            ->assertSee(route('cart.guest.delete', $product->id.'_'.$size->id), false)
+            ->assertSee(__('cart.delete'), false);
+    }
 }

@@ -83,11 +83,21 @@
     (function () {
         const form = document.getElementById('checkout-payment-form');
         const submitBtn = document.getElementById('checkout-pay-btn');
+        const submitLabel = @json(__('checkout.confirm'));
+
+        function restoreSubmitButton() {
+            if (!submitBtn) return;
+            submitBtn.disabled = false;
+            submitBtn.textContent = submitLabel;
+        }
+
         form?.addEventListener('submit', function () {
             if (!submitBtn) return;
             submitBtn.disabled = true;
             submitBtn.textContent = @json(__('checkout.placing_order'));
         });
+
+        window.addEventListener('pageshow', restoreSubmitButton);
     })();
 </script>
 
