@@ -411,21 +411,32 @@ class StorefrontCheckoutFixesTest extends TestCase
             ->assertSee(__('checkout.confirm'), false);
     }
 
-    public function test_cart_page_keeps_the_delete_control_in_a_wrapping_row(): void
+    public function test_cart_page_puts_the_delete_control_in_the_item_header(): void
     {
         $product = $this->makeProduct();
         $size = $this->makeSize($product);
 
-        $this->withSession([
+        $response = $this->withSession([
             'cart' => $this->guestCartPayload($product, $size, 1),
-        ])->get(route('cart.index'))
-            ->assertOk()
-            ->assertSee('cart-item-details', false)
-            ->assertSee('cart-item-actions d-flex flex-wrap', false)
+        ])->get(route('cart.index'));
+
+        $response->assertOk()
+            ->assertSee('cart-item-header', false)
             ->assertSee('cart-item-delete', false)
             ->assertSee('cart-delete-form', false)
             ->assertSee('fa-trash-can', false)
             ->assertSee(route('cart.guest.delete', $product->id.'_'.$size->id), false)
-            ->assertSee(__('cart.delete'), false);
+            ->assertSee(__('cart.delete'), false)
+            ->assertSeeInOrder([
+                'cart-item-header',
+                'cart-item-delete',
+                'fa-trash-can',
+                'cart-item-actions',
+            ], false);
+
+        $html = $response->getContent();
+        $actions = substr($html, (int) strpos($html, 'cart-item-actions'));
+        $this->assertStringNotContainsString('cart-delete-form', $actions);
+        $this->assertStringNotContainsString('fa-trash-can', $actions);
     }
 }
