@@ -1531,12 +1531,19 @@ a.checkout-step-link:hover .checkout-step-label {
     min-width: 0;
 }
 
-.cart-item-header {
+.cart-item-actions {
     gap: 0.5rem;
+    flex-wrap: nowrap;
 }
 
+.cart-item-qty,
 .qty-update-form {
+    min-width: 0;
     max-width: 100%;
+}
+
+.cart-item-qty {
+    flex: 1 1 auto;
 }
 
 .cart-item-delete {

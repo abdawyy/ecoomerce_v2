@@ -120,46 +120,24 @@
                                 </div>
 
                                 <div class="flex-grow-1 cart-item-details">
-                                    <div class="cart-item-header d-flex align-items-start justify-content-between gap-2">
-                                        <div class="flex-grow-1">
-                                            <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between">
-                                                <div class="me-2">
-                                                    <h5 class="card-title mb-1">{{ $product->name ?? 'Product' }}</h5>
-                                                    <div class="text-muted small">
-                                                        <span>{{ __('cart.color') }}: {{ $product->color ?? '-' }}</span>
-                                                        &middot;
-                                                        <span>{{ __('cart.size') }}: {{ $size }}</span>
-                                                    </div>
-                                                    @if ($sizeUnavailable)
-                                                        <div class="text-danger small mt-1">{{ __('cart.size_unavailable') }}</div>
-                                                    @endif
-                                                </div>
-                                                <div class="text-end mt-2 mt-md-0">
-                                                    <h5 class="fw-bolder mb-0">LE {{ number_format($priceTotal, 2) }}</h5>
-                                                </div>
+                                    <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between">
+                                        <div class="me-2">
+                                            <h5 class="card-title mb-1">{{ $product->name ?? 'Product' }}</h5>
+                                            <div class="text-muted small">
+                                                <span>{{ __('cart.color') }}: {{ $product->color ?? '-' }}</span>
+                                                &middot;
+                                                <span>{{ __('cart.size') }}: {{ $size }}</span>
                                             </div>
-                                        </div>
-                                        <div class="cart-item-delete">
-                                            @if (!$isGuestItem)
-                                                <form action="{{ route('cart.delete', $item->id) }}" method="POST" class="d-inline cart-delete-form" data-storefront-confirm="{{ __('cart.remove_confirm') }}" data-storefront-confirm-danger>
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="btn btn-link text-danger p-0 border-0" aria-label="{{ __('cart.delete') }}">
-                                                        <i class="fa-regular fa-trash-can fs-5"></i>
-                                                    </button>
-                                                </form>
-                                            @else
-                                                <form action="{{ route('cart.guest.delete', $item->key) }}" method="POST" class="d-inline cart-delete-form" data-storefront-confirm="{{ __('cart.remove_confirm') }}" data-storefront-confirm-danger>
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-link text-danger p-0 border-0" aria-label="{{ __('cart.delete') }}">
-                                                        <i class="fa-regular fa-trash-can fs-5"></i>
-                                                    </button>
-                                                </form>
+                                            @if ($sizeUnavailable)
+                                                <div class="text-danger small mt-1">{{ __('cart.size_unavailable') }}</div>
                                             @endif
+                                        </div>
+                                        <div class="text-end mt-2 mt-md-0">
+                                            <h5 class="fw-bolder mb-0">LE {{ number_format($priceTotal, 2) }}</h5>
                                         </div>
                                     </div>
 
-                                    <div class="cart-item-actions mt-3">
+                                    <div class="cart-item-actions d-flex flex-nowrap justify-content-between align-items-center mt-3">
                                         <div class="cart-item-qty">
                                             @if ($sizeUnavailable)
                                                 <span class="text-muted small">{{ __('cart.quantity') }}: {{ $quantity }}</span>
@@ -178,6 +156,24 @@
                                                     <input type="number" name="quantity" id="qty-g-{{ $loop->index }}" value="{{ $quantity }}" min="1" max="{{ $stock }}" data-stock-message="{{ __('cart.stock_limit', ['count' => $stock]) }}" class="form-control form-control-sm text-center" style="width:52px">
                                                     <button type="button" class="btn btn-outline-secondary cart-qty-btn qty-plus" data-target="qty-g-{{ $loop->index }}">+</button>
                                                     <button type="submit" class="btn btn-sm btn-outline-dark ms-1" formnovalidate>{{ __('cart.update') }}</button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                        <div class="cart-item-delete">
+                                            @if (!$isGuestItem)
+                                                <form action="{{ route('cart.delete', $item->id) }}" method="POST" class="d-inline cart-delete-form" data-storefront-confirm="{{ __('cart.remove_confirm') }}" data-storefront-confirm-danger>
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-link text-danger p-0 border-0" aria-label="{{ __('cart.delete') }}">
+                                                        <i class="fa-regular fa-trash-can fs-5"></i>
+                                                    </button>
+                                                </form>
+                                            @else
+                                                <form action="{{ route('cart.guest.delete', $item->key) }}" method="POST" class="d-inline cart-delete-form" data-storefront-confirm="{{ __('cart.remove_confirm') }}" data-storefront-confirm-danger>
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-link text-danger p-0 border-0" aria-label="{{ __('cart.delete') }}">
+                                                        <i class="fa-regular fa-trash-can fs-5"></i>
+                                                    </button>
                                                 </form>
                                             @endif
                                         </div>
