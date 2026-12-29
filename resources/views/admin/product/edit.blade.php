@@ -225,6 +225,49 @@
                                             </div>
                                         </div>
 
+                                        @php
+                                            $currentSizeChart = $model->size_chart_path ?? null;
+                                            $removingSizeChart = filled($currentSizeChart) && (bool) old('remove_size_chart', false);
+                                        @endphp
+                                        <div class="col-12 mb-3 border-top pt-3" id="size-chart-section">
+                                            <h6 class="mb-2">{{ __('products.size_chart') }}</h6>
+
+                                            @if (filled($currentSizeChart))
+                                                <input type="hidden" name="remove_size_chart" id="remove_size_chart"
+                                                    value="{{ $removingSizeChart ? '1' : '0' }}">
+                                                <div class="mb-3">
+                                                    <img src="{{ asset('storage/' . $currentSizeChart) }}"
+                                                        alt="{{ __('products.size_chart') }}"
+                                                        id="size-chart-preview"
+                                                        class="img-fluid border rounded {{ $removingSizeChart ? 'opacity-25' : '' }}"
+                                                        style="max-height: 240px; object-fit: contain;">
+                                                    <p id="size-chart-pending"
+                                                        class="text-danger small mt-2 mb-0 {{ $removingSizeChart ? '' : 'd-none' }}">
+                                                        {{ __('products.size_chart_pending_removal') }}
+                                                    </p>
+                                                    <div class="mt-2">
+                                                        <button type="button" id="size-chart-remove"
+                                                            class="btn btn-outline-danger btn-sm {{ $removingSizeChart ? 'd-none' : '' }}">
+                                                            {{ __('products.size_chart_remove') }}
+                                                        </button>
+                                                        <button type="button" id="size-chart-undo"
+                                                            class="btn btn-outline-secondary btn-sm {{ $removingSizeChart ? '' : 'd-none' }}">
+                                                            {{ __('products.size_chart_undo') }}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            @endif
+
+                                            <label class="form-label" for="size_chart">{{ __('products.size_chart_upload') }}</label>
+                                            <input type="file" id="size_chart" name="size_chart"
+                                                class="form-control @error('size_chart') is-invalid @enderror"
+                                                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                                            @error('size_chart')
+                                                <div class="invalid-feedback">{{ $message }}</div>
+                                            @enderror
+                                            <div class="form-text">{{ __('products.size_chart_hint') }}</div>
+                                        </div>
+
                                         <div class="col-6 mb-3">
                                             <label class="form-label">{{ __('products.regular_price') }}</label>
                                             <input type="number" placeholder="80"
@@ -442,6 +485,48 @@
 
 
 <script>
+    (function () {
+        const input = document.getElementById('size_chart');
+        const flag = document.getElementById('remove_size_chart');
+        const preview = document.getElementById('size-chart-preview');
+        const pending = document.getElementById('size-chart-pending');
+        const removeButton = document.getElementById('size-chart-remove');
+        const undoButton = document.getElementById('size-chart-undo');
+
+        function setRemoval(removing) {
+            flag.value = removing ? '1' : '0';
+            preview.classList.toggle('opacity-25', removing);
+            pending.classList.toggle('d-none', !removing);
+            removeButton.classList.toggle('d-none', removing);
+            undoButton.classList.toggle('d-none', !removing);
+        }
+
+        if (flag) {
+            removeButton.addEventListener('click', function () {
+                input.value = '';
+                setRemoval(true);
+            });
+            undoButton.addEventListener('click', function () {
+                setRemoval(false);
+            });
+        }
+
+        input.addEventListener('change', function () {
+            const file = input.files[0];
+            if (!file) {
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                input.value = '';
+                alert(@json(__('products.size_chart_hint')));
+                return;
+            }
+            if (flag) {
+                setRemoval(false);
+            }
+        });
+    })();
+
     function changeMainImage(smallImage) {
         const mainImage = document.getElementById('mainImage');
         mainImage.src = smallImage.src;

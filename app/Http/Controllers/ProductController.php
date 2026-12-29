@@ -58,6 +58,8 @@ class ProductController extends Controller
                 'color' => 'required|string|max:255',
                 'images' => 'nullable|array',
                 'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+                'size_chart' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+                'remove_size_chart' => 'nullable|boolean',
             ];
             if (Schema::hasColumn('products', 'slug')) {
                 $rules['slug'] = 'nullable|string|max:255|unique:products,slug,'.($id ?: 'NULL').',id';
@@ -67,6 +69,13 @@ class ProductController extends Controller
                 $rules['meta_description_ar'] = 'nullable|string|max:500';
             }
             $request->validate($rules);
+
+            $changesSizeChart = $request->hasFile('size_chart') || $request->boolean('remove_size_chart');
+            if ($changesSizeChart && ! Schema::hasColumn('products', 'size_chart_path')) {
+                return redirect()->back()->withInput()->withErrors([
+                    'size_chart' => __('products.size_chart_missing_column'),
+                ]);
+            }
 
             $values = [
                 'name' => $request->name,
@@ -102,6 +111,8 @@ class ProductController extends Controller
             }
 
             $imagesModel = new productImages();
+            $previousSizeChart = null;
+            $newSizeChart = null;
 
             try {
                 if ($id) {
@@ -109,6 +120,17 @@ class ProductController extends Controller
                     if (! $model) {
                         return redirect()->route('products.edit')->with('error', 'Your product could not be saved.');
                     }
+                }
+
+                if ($changesSizeChart) {
+                    $previousSizeChart = $id ? $model->size_chart_path : null;
+                    if ($request->hasFile('size_chart')) {
+                        $newSizeChart = $this->storeUploadedImage($request->file('size_chart'));
+                    }
+                    $values['size_chart_path'] = $newSizeChart;
+                }
+
+                if ($id) {
                     $model->fill($values);
                     $model->save();
                 } else {
@@ -116,9 +138,12 @@ class ProductController extends Controller
                 }
             } catch (\Throwable $e) {
                 report($e);
+                $this->deleteImageFromStorage($newSizeChart);
 
                 return redirect()->back()->withInput()->with('error', 'Your product could not be saved.');
             }
+
+            $this->deleteImageFromStorage($previousSizeChart);
 
             self::uploadImages($request, $imagesModel, $model->id);
             $this->saveProductItems($quantities, $model);

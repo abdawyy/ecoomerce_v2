@@ -158,7 +158,7 @@
 </style>
 @endpush
 
-@php $sizeChartUrl = $branding->sizeChartUrl(); @endphp
+@php $sizeChartUrl = filled($product->size_chart_path) ? asset('storage/' . $product->size_chart_path) : null; @endphp
 <section id="oneProduct" class="page-wrap">
     <div class="container">
         <x-web.breadcrumb :items="[
@@ -227,7 +227,7 @@
                     <div class="mb-4">
                         <div class="d-flex align-items-center justify-content-between gap-3 mb-2">
                             <p class="section-title mb-0">{{ __('web.size') }}</p>
-                            @if ($sizeChartUrl && $product->productItems->isNotEmpty())
+                            @if ($sizeChartUrl)
                                 <button type="button" class="size-guide-link" data-bs-toggle="modal" data-bs-target="#sizeChartModal">
                                     {{ __('guides.size_guide') }}
                                 </button>
@@ -331,7 +331,7 @@
     </div>
 </section>
 
-@if ($sizeChartUrl && $product->productItems->isNotEmpty())
+@if ($sizeChartUrl)
     <div class="modal fade size-chart-modal" id="sizeChartModal" tabindex="-1" aria-labelledby="sizeChartTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
             <div class="modal-content size-chart-sheet">

@@ -21,6 +21,7 @@ class products extends Model
        'is_active',
        'is_highest',
        'guide_id',
+       'size_chart_path',
        'slug',
        'meta_title_en',
        'meta_title_ar',

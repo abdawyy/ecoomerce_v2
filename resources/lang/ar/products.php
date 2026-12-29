@@ -30,4 +30,11 @@ return [
     'qty' => 'الكمية',
     'custom_size' => 'إضافة مقاس جديد',
     'custom_size_placeholder' => 'مثال: One Size، 16، XS',
+    'size_chart' => 'دليل المقاسات',
+    'size_chart_upload' => 'صورة دليل المقاسات',
+    'size_chart_hint' => 'JPG أو PNG أو WebP بحد أقصى 5MB. تُحفظ مع حفظ المنتج.',
+    'size_chart_remove' => 'مسح الصورة',
+    'size_chart_undo' => 'تراجع عن المسح',
+    'size_chart_pending_removal' => 'سيتم مسح هذه الصورة عند حفظ المنتج.',
+    'size_chart_missing_column' => 'تعذر حفظ دليل المقاسات لأن العمود products.size_chart_path غير موجود. شغّل هجرات قاعدة البيانات أولاً.',
 ];

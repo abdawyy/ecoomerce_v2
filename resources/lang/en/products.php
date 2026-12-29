@@ -29,4 +29,11 @@ return [
     'qty' => 'Qty',
     'custom_size' => 'Add a new size',
     'custom_size_placeholder' => 'e.g. One Size, 16, XS',
+    'size_chart' => 'Size guide',
+    'size_chart_upload' => 'Size guide image',
+    'size_chart_hint' => 'JPG, PNG, or WebP, up to 5MB. Saved together with the product.',
+    'size_chart_remove' => 'Remove image',
+    'size_chart_undo' => 'Undo removal',
+    'size_chart_pending_removal' => 'This image will be removed when you save the product.',
+    'size_chart_missing_column' => 'The size guide could not be saved because the products.size_chart_path column is missing. Run the database migrations first.',
 ];

@@ -5,6 +5,7 @@ namespace App\Traits;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 
 
 
@@ -160,21 +161,12 @@ protected function deleteImageFromStorage($imagePath)
         if ($request->hasFile($fieldName)) {
             // Iterate through each uploaded file
             foreach ($request->file($fieldName) as $file) {
-                // Generate a unique filename
-                $fileName = time() . '-' . uniqid() . '.' . $file->getClientOriginalExtension(); // Ensure unique filenames
-
-                // Define the target path within public/storage/uploads
-                $targetPath = public_path('storage/' . $storagePath . '/' . $fileName); // public/storage/uploads/filename.jpg
-
-                // Move the file to the specified path
-                $file->move(public_path('storage/' . $storagePath), $fileName); // Move file to public/storage/uploads
-
                 // Create a new instance of the model for each image
                 $imageModel = new $model;
 
                 // Set the properties
                 $imageModel->products_id = $product_id; // Set the product ID
-                $imageModel->images = $storagePath . '/' . $fileName; // Store the relative file path
+                $imageModel->images = $this->storeUploadedImage($file, $storagePath); // Store the relative file path
 
                 // Save the model instance to the database
                 $imageModel->save();
@@ -184,6 +176,17 @@ protected function deleteImageFromStorage($imagePath)
         }
 
         return false; // No images uploaded
+    }
+
+    protected function storeUploadedImage(UploadedFile $file, string $storagePath = 'uploads'): string
+    {
+        // Generate a unique filename
+        $fileName = time() . '-' . uniqid() . '.' . $file->getClientOriginalExtension(); // Ensure unique filenames
+
+        // Move the file to the specified path
+        $file->move(public_path('storage/' . $storagePath), $fileName); // Move file to public/storage/uploads
+
+        return $storagePath . '/' . $fileName;
     }
 
     // Step 1: Function to filter out null values from the quantities array
