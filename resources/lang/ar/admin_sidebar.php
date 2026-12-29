@@ -44,6 +44,8 @@ return [
     'view_discount_codes' => 'عرض جميع رموز الخصم',
     'add_discount_code' => 'إضافة رمز خصم',
     'free_shipping' => 'الشحن المجاني', // ✅ Translated version
+    'vouchers' => 'قسائم الخصم',
+    'shipping_policy' => 'سياسة الشحن',
     'messages_list' => 'قائمة الرسائل',
     'guides' => 'أدلة المقاسات',
     'catalog_filters' => 'فلاتر المنتجات',

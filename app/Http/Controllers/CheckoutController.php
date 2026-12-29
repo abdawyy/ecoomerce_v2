@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Jobs\SendOrderConfirmation;
 use App\Models\addresses;
 use App\Models\Cities;
-use App\Models\discountCodes;
 use App\Models\GuestUser;
 use App\Models\orders;
 use App\Models\payments;
@@ -16,6 +15,7 @@ use App\Rules\ValidPromoCode;
 use App\Services\PdfService;
 use App\Services\AnalyticsService;
 use App\Services\MetaPixelService;
+use App\Services\OrderDiscountService;
 use App\Services\ShippingService;
 use App\Support\InvoiceDownload;
 use Illuminate\Support\Facades\Schema;
@@ -261,11 +261,10 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index')->with('error', __('checkout.cart_empty'));
         }
 
-        $promoCodeValue = discountCodes::findUsable($validatedData['promo_code'] ?? null);
         $city = Cities::where('id', $validatedData['city'])->where('is_active', 1)->firstOrFail();
 
         try {
-            $order = DB::transaction(function () use ($request, $validatedData, $userId, $promoCodeValue, $city) {
+            $order = DB::transaction(function () use ($request, $validatedData, $userId, $city) {
                 $payload = $this->addressPayload($request, $userId, null);
                 $savedId = $validatedData['saved_address_id'] ?? null;
                 if ($savedId) {
@@ -276,17 +275,18 @@ class CheckoutController extends Controller
                 }
 
                 $cart = new shoppingCart;
-                $promoPercent = $promoCodeValue->discount_percentage ?? 0;
                 $shipping = app(ShippingService::class);
-                $merchandise = $cart->merchandiseTotal($userId, $promoPercent);
+                $discounts = app(OrderDiscountService::class);
+                $discount = $discounts->resolveCode($cart->subtotal($userId), $validatedData['promo_code'] ?? null);
+                $merchandise = $discount['merchandise'];
                 $deliveryFee = $shipping->resolveFee((float) $city->price, $merchandise);
                 $total = $shipping->money($merchandise + $deliveryFee);
 
-                $orderPayload = [
+                $orderPayload = $discounts->orderColumns($discount) + [
                     'user_id' => $userId,
                     'total_amount' => $total,
                     'status' => \App\Support\OrderStatus::PENDING,
-                    'discount_code_id' => $promoCodeValue->id ?? null,
+                    'discount_code_id' => $discount['promo']?->id,
                     'city_id' => $city->id,
                     'address_id' => $address->id,
                 ];
@@ -330,11 +330,10 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index')->with('error', __('checkout.cart_empty'));
         }
 
-        $promoCodeValue = discountCodes::findUsable($validatedData['promo_code'] ?? null);
         $city = Cities::where('id', $validatedData['city'])->where('is_active', 1)->firstOrFail();
 
         try {
-            $order = DB::transaction(function () use ($request, $validatedData, $promoCodeValue, $city) {
+            $order = DB::transaction(function () use ($request, $validatedData, $city) {
                 $guestUser = GuestUser::create([
                     'email' => $validatedData['email'],
                     'name' => $validatedData['full_name'],
@@ -346,17 +345,18 @@ class CheckoutController extends Controller
                 ));
 
                 $cart = new shoppingCart;
-                $promoPercent = $promoCodeValue->discount_percentage ?? 0;
                 $shipping = app(ShippingService::class);
-                $merchandise = $cart->merchandiseTotal(null, $promoPercent);
+                $discounts = app(OrderDiscountService::class);
+                $discount = $discounts->resolveCode($cart->subtotal(null), $validatedData['promo_code'] ?? null);
+                $merchandise = $discount['merchandise'];
                 $deliveryFee = $shipping->resolveFee((float) $city->price, $merchandise);
                 $total = $shipping->money($merchandise + $deliveryFee);
 
-                $orderPayload = [
+                $orderPayload = $discounts->orderColumns($discount) + [
                     'user_id' => null,
                     'total_amount' => $total,
                     'status' => \App\Support\OrderStatus::PENDING,
-                    'discount_code_id' => $promoCodeValue->id ?? null,
+                    'discount_code_id' => $discount['promo']?->id,
                     'city_id' => $city->id,
                     'address_id' => $address->id,
                     'guest_id' => $guestUser->id,
@@ -500,6 +500,8 @@ class CheckoutController extends Controller
             'orderID' => $orderModel->id,
             'totalPrice' => $total,
             'deliveryFees' => $deliveryFees,
+            'voucherDiscount' => $orderModel->voucherDiscount(),
+            'voucherName' => $orderModel->voucher_name,
             'isGuestCheckout' => $orderModel->user_id === null,
             'guestEmail' => $orderModel->guestUser?->email,
             'guestName' => $orderModel->guestUser?->name,
@@ -627,11 +629,13 @@ class CheckoutController extends Controller
         if (is_array($savedDetails) && array_key_exists('promo_code', $savedDetails)) {
             $promoCode = $savedDetails['promo_code'];
         }
-        $promo = $promoCode ? discountCodes::findUsable($promoCode) : null;
-        $discountPercent = $promo->discount_percentage ?? 0;
         $subtotal = $shipping->money((float) $subtotal);
-        $discountAmount = $shipping->money($subtotal * ($discountPercent / 100));
-        $merchandise = $shipping->merchandiseAfterDiscount($subtotal, $discountPercent);
+        $discount = app(OrderDiscountService::class)->resolveCode($subtotal, $promoCode);
+        $discountPercent = $discount['percent'];
+        $discountAmount = $discount['amount'];
+        $merchandise = $discount['merchandise'];
+        $voucher = $discount['voucher'];
+        $discountNotice = $discount['notice'];
         $cityPrice = (float) ($city->price ?? 0);
         $deliveryFee = $shipping->resolveFee($cityPrice, $merchandise);
         $total = $shipping->money($merchandise + $deliveryFee);
@@ -649,6 +653,8 @@ class CheckoutController extends Controller
             'deliveryFee',
             'discountPercent',
             'discountAmount',
+            'voucher',
+            'discountNotice',
             'checkoutToken',
             'freeShippingMin',
             'freeShippingQualifies',

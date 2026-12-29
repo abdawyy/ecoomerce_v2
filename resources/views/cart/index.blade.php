@@ -198,7 +198,7 @@
                 @endif
             </div>
 
-            @if ($total > 0)
+            @if (($subtotal ?? $total) > 0)
                 <div class="col-12 col-lg-5 mb-4">
                     <div style="position: sticky; top: 100px;">
                         <h5 class="fw-bolder fs-4 mb-3">{{ __('cart.summary') }}</h5>
@@ -212,13 +212,21 @@
                                         <button class="btn btn-outline-dark" type="submit">{{ __('cart.apply_promo') }}</button>
                                     </div>
                                 </form>
+                                @if (!empty($discountNotice))
+                                    <p class="small text-muted mb-3">{{ $discountNotice }}</p>
+                                @endif
 
                                 <h6 class="fw-semibold text-muted mb-3">{{ __('cart.your_order') }}</h6>
                                 <div class="d-flex justify-content-between align-items-center pb-2">
                                     <p class="mb-0 text-muted small">{{ __('cart.subtotal') }}</p>
                                     <p class="fw-bolder mb-0">LE {{ number_format($subtotal, 2) }}</p>
                                 </div>
-                                @if (($discountPercent ?? 0) > 0)
+                                @if (!empty($voucher))
+                                    <div class="d-flex justify-content-between align-items-center pb-2 text-success">
+                                        <p class="mb-0 small">{{ __('vouchers.line', ['name' => $voucher->name]) }}</p>
+                                        <p class="fw-bolder mb-0">- LE {{ number_format($discountAmount ?? 0, 2) }}</p>
+                                    </div>
+                                @elseif (($discountPercent ?? 0) > 0)
                                     <div class="d-flex justify-content-between align-items-center pb-2 text-success">
                                         <p class="mb-0 small">{{ __('checkout.discount') }} ({{ $discountPercent }}%)</p>
                                         <p class="fw-bolder mb-0">- LE {{ number_format($discountAmount ?? 0, 2) }}</p>

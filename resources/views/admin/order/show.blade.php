@@ -35,6 +35,9 @@
                     <p><strong>{{ __('orders.delivery_fees') }}:</strong> {{ number_format($order->resolvedDeliveryFee(), 2) }} LE</p>
                     <p><strong>{{ __('orders.total_amount') }}:</strong> {{ $order->total_amount }} LE</p>
                     <p><strong>{{ __('orders.discount_code') }}:</strong> {{ $order->discountCodes->code ?? 'N/A' }}</p>
+                    @if ($order->voucherDiscount() > 0)
+                        <p><strong>{{ __('vouchers.line', ['name' => $order->voucher_name]) }}:</strong> - {{ number_format($order->voucherDiscount(), 2) }} LE</p>
+                    @endif
                     <p><strong>{{ __('orders.date') }}:</strong> {{ $order->created_at->format('Y-m-d H:i') }}</p>
                     <p><strong>{{ __('orders.status') }}:</strong> {{ $order->status ?? 'Pending' }}</p>
                     @if ($order->bosta_tracking_number)

@@ -54,6 +54,7 @@ class ProductController extends Controller
             // Validate the incoming request
 
             self::filterQuantities($request);
+            \App\Support\AmountFormat::normalizeRequest($request, ['price']);
 
             $rules = [
                 'name' => 'required|string|max:255',
@@ -409,8 +410,8 @@ class ProductController extends Controller
         $type_id = $request->input('type_id');
         $season_id = $request->input('season_id');
         $color = $request->input('color');
-        $minPrice = $request->input('min_price');
-        $maxPrice = $request->input('max_price');
+        $minPrice = \App\Support\AmountFormat::filter($request->input('min_price'));
+        $maxPrice = \App\Support\AmountFormat::filter($request->input('max_price'));
         $stock_status = $request->input('stock_status');
         $highest = $request->input('highest');
 
@@ -514,7 +515,7 @@ class ProductController extends Controller
                 'Qty' => (int) $data->productItems->sum(fn ($item) => (int) $item->quantity),
                 'preview' => $image ? asset('storage/'.$image->images) : null,
                 'preview_name' => $data->name,
-                'Price' => $data->price,
+                'Price' => \App\Support\AmountFormat::display($data->price),
                 'Sale' => $data->sale,
                 'Brand' => $data->type->name ?? '—',
                 'Season' => $data->season->name ?? '—',

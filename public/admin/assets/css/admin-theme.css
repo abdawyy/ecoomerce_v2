@@ -416,6 +416,91 @@ html[dir="rtl"] .sidebar-nav .nav-content a {
 }
 
 /* ---- List filters (shared across admin list pages) ---- */
+.discount-tabs-wrap {
+    width: 100%;
+}
+
+.discount-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem;
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-border-strong);
+    border-radius: 14px;
+    box-shadow: var(--admin-shadow);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.discount-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.discount-tabs .nav-item {
+    flex: 1 0 auto;
+}
+
+.discount-tabs .nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    height: 100%;
+    padding: 0.7rem 1.25rem;
+    border-radius: 10px;
+    color: var(--admin-text-muted);
+    font-size: 0.95rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.discount-tabs .nav-link i {
+    font-size: 1.05rem;
+    line-height: 1;
+}
+
+.discount-tabs .nav-link:hover {
+    background: var(--admin-surface-hover);
+    color: var(--admin-text);
+}
+
+.discount-tabs .nav-link:focus-visible {
+    outline: 2px solid var(--admin-accent);
+    outline-offset: 2px;
+}
+
+.discount-tabs .nav-link.active {
+    background: var(--admin-navbar-bg);
+    color: var(--admin-nav-text);
+    box-shadow: 0 4px 12px rgba(25, 48, 73, 0.25);
+}
+
+[data-bs-theme="dark"] .discount-tabs .nav-link.active {
+    background: #1f3a57;
+    box-shadow: inset 0 0 0 1px var(--admin-accent);
+}
+
+#main.is-tab-loading .discount-tabs-wrap ~ *,
+#main.is-tab-loading .container > .row ~ * {
+    opacity: 0.45;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
+
+#main.is-tab-loading {
+    cursor: progress;
+}
+
+@media (max-width: 768px) {
+    .discount-tabs .nav-link {
+        padding: 0.6rem 0.9rem;
+        font-size: 0.88rem;
+    }
+}
+
 .filter-card {
     background: var(--admin-surface) !important;
     border: 1px solid var(--admin-border-strong) !important;

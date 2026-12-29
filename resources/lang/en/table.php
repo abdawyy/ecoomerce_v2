@@ -19,6 +19,8 @@ return [
         'code' => 'Code',
         'discount percentage' => 'Discount Percentage',
         'expiry date' => 'Expiry Date',
+        'discount amount' => 'Discount Amount',
+        'minimum order' => 'Minimum Order',
         'total amount' => 'Total Amount',
         'city' => 'City',
         'status' => 'Status',

@@ -130,6 +130,37 @@ class SiteSettingsController extends Controller
         return redirect()->route('admin.settings.branding')->with('success', __('branding.saved'));
     }
 
+    public function shippingPolicy(BrandingService $branding)
+    {
+        return view('admin.settings.shipping-policy', [
+            'settings' => $branding->settings(),
+            'ready' => $branding->shippingPolicyReady(),
+        ]);
+    }
+
+    public function updateShippingPolicy(Request $request, BrandingService $branding)
+    {
+        if (! $branding->shippingPolicyReady()) {
+            return redirect()->route('admin.settings.shippingPolicy')->with('error', __('shipping_policy.not_ready'));
+        }
+
+        $validated = $request->validate([
+            'shipping_policy_title_en' => 'nullable|string|max:255',
+            'shipping_policy_title_ar' => 'nullable|string|max:255',
+            'shipping_policy_body_en' => 'nullable|string|max:20000',
+            'shipping_policy_body_ar' => 'nullable|string|max:20000',
+        ]);
+
+        $settings = SiteSetting::current();
+        foreach (['shipping_policy_title_en', 'shipping_policy_title_ar', 'shipping_policy_body_en', 'shipping_policy_body_ar'] as $field) {
+            $settings->{$field} = trim(strip_tags($validated[$field] ?? '')) ?: null;
+        }
+        $settings->save();
+        $branding->clearCache();
+
+        return redirect()->route('admin.settings.shippingPolicy')->with('success', __('shipping_policy.saved'));
+    }
+
     public function pdfPreview(Request $request, PdfService $pdf)
     {
         return $pdf->previewSampleInvoice($request->get('lang'));

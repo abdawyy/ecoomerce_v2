@@ -19,6 +19,9 @@ class orders extends Model
         'total_amount',
         'status',
         'discount_code_id',
+        'voucher_id',
+        'voucher_name',
+        'voucher_discount',
         'city_id',
         'guest_id',
         'address_id',
@@ -141,6 +144,11 @@ class orders extends Model
         return $this->belongsTo(discountCodes::class, 'discount_code_id');
 
     }
+    public function voucherDiscount(): float
+    {
+        return round((float) ($this->getAttributes()['voucher_discount'] ?? 0), 2);
+    }
+
     public function resolvedDeliveryFee(): float
     {
         return app(\App\Services\ShippingService::class)->orderDeliveryFee($this);

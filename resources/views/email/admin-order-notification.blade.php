@@ -46,6 +46,12 @@
             </td>
         </tr>
     @endforeach
+    @if ($order->voucherDiscount() > 0)
+        <tr>
+            <td align="left" style="padding:10px 0 0;font-family:Tahoma,Arial,sans-serif;font-size:14px;color:#1b2740;">{{ __('vouchers.line', ['name' => $order->voucher_name], 'en') }}</td>
+            <td align="right" style="padding:10px 0 0;font-family:Tahoma,Arial,sans-serif;font-size:14px;color:#1b2740;">- {{ $money($order->voucherDiscount()) }}</td>
+        </tr>
+    @endif
     <tr>
         <td align="left" style="padding:14px 0 0;font-family:Tahoma,Arial,sans-serif;font-size:16px;color:#1b2740;"><strong>Total</strong></td>
         <td align="right" style="padding:14px 0 0;font-family:Tahoma,Arial,sans-serif;font-size:16px;color:#1b2740;"><strong>{{ $money($order->total_amount) }}</strong></td>

@@ -65,12 +65,12 @@
 
                         <div class="col-lg-1 col-md-4 col-sm-6">
                             <label class="form-label" style="font-size: 0.8rem; font-weight: 600;">Min</label>
-                            <input type="number" name="min_price" class="form-control" placeholder="0" value="{{ request('min_price') }}" min="0">
+                            <input type="text" inputmode="decimal" data-amount name="min_price" class="form-control" placeholder="0" value="{{ \App\Support\AmountFormat::display(request('min_price')) }}">
                         </div>
 
                         <div class="col-lg-1 col-md-4 col-sm-6">
                             <label class="form-label" style="font-size: 0.8rem; font-weight: 600;">Max</label>
-                            <input type="number" name="max_price" class="form-control" placeholder="999" value="{{ request('max_price') }}" min="0">
+                            <input type="text" inputmode="decimal" data-amount name="max_price" class="form-control" placeholder="10,000" value="{{ \App\Support\AmountFormat::display(request('max_price')) }}">
                         </div>
 
                         <div class="col-lg-2 col-md-4 col-sm-6">

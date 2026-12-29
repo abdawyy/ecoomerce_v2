@@ -129,4 +129,5 @@
         updateToggleUi(document.documentElement.getAttribute('data-bs-theme') || getPreferredTheme());
         setupMobileFilters();
     });
+    document.addEventListener('admin:content-loaded', setupMobileFilters);
 })();

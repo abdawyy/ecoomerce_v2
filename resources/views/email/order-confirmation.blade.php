@@ -59,6 +59,12 @@
         <td align="{{ $align }}" style="padding:4px 0;font-family:Tahoma,Arial,sans-serif;font-size:14px;color:#6b645b;">{{ __('email.delivery') }}</td>
         <td align="{{ $end }}" style="padding:4px 0;font-family:Tahoma,Arial,sans-serif;font-size:14px;color:#1b2740;">{{ $money($delivery) }}</td>
     </tr>
+    @if ($order->voucherDiscount() > 0)
+        <tr>
+            <td align="{{ $align }}" style="padding:4px 0;font-family:Tahoma,Arial,sans-serif;font-size:14px;color:#6b645b;">{{ __('vouchers.line', ['name' => $order->voucher_name]) }}</td>
+            <td align="{{ $end }}" style="padding:4px 0;font-family:Tahoma,Arial,sans-serif;font-size:14px;color:#1b2740;">- {{ $money($order->voucherDiscount()) }}</td>
+        </tr>
+    @endif
     @if ($order->discountCodes)
         <tr>
             <td align="{{ $align }}" style="padding:4px 0;font-family:Tahoma,Arial,sans-serif;font-size:14px;color:#6b645b;">{{ __('email.discount') }}</td>

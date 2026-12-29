@@ -115,11 +115,7 @@
                                                     data-base-fee="{{ $cityOption->price }}"
                                                     data-name="{{ $cityOption->name }}"
                                                     {{ old('city') == $cityOption->id ? 'selected' : '' }}>
-                                                    @if (!empty($freeShippingQualifies))
-                                                        {{ $cityOption->name . ' - ' . __('checkout.free_shipping') }}
-                                                    @else
-                                                        {{ $cityOption->name . ' - ' . $cityOption->price . ' LE ' . __('checkout.delivery_fees') }}
-                                                    @endif
+                                                    {{ $cityOption->name }}
                                                 </option>
                                             @endforeach
                                         </select>
@@ -146,6 +142,9 @@
                                                class="form-control @error('promo_code') is-invalid @enderror"
                                                value="{{ old('promo_code', session('promo_code')) }}" placeholder="{{ __('checkout.enter_promo') }}" />
                                         @error('promo_code')<div class="text-danger small">{{ $message }}</div>@enderror
+                                        @if (!empty($discountNotice) && ! $errors->has('promo_code'))
+                                            <div class="text-muted small mt-1">{{ $discountNotice }}</div>
+                                        @endif
                                     </div>
 
                                     @guest
@@ -186,7 +185,12 @@
                                             <span>{{ __('checkout.subtotal') }}</span>
                                             <span id="checkout-subtotal">LE {{ number_format($subtotal, 2) }}</span>
                                         </div>
-                                        @if (($discountPercent ?? 0) > 0)
+                                        @if (!empty($voucher))
+                                            <div class="d-flex justify-content-between mb-2 text-success">
+                                                <span>{{ __('vouchers.line', ['name' => $voucher->name]) }}</span>
+                                                <span id="checkout-discount">- LE {{ number_format($discountAmount ?? 0, 2) }}</span>
+                                            </div>
+                                        @elseif (($discountPercent ?? 0) > 0)
                                             <div class="d-flex justify-content-between mb-2 text-success">
                                                 <span>{{ __('checkout.discount') }} ({{ $discountPercent }}%)</span>
                                                 <span id="checkout-discount">- LE {{ number_format($discountAmount ?? 0, 2) }}</span>
@@ -233,10 +237,9 @@
     (function () {
         const citySelect = document.getElementById('city');
         const subtotal = {{ (float) $subtotal }};
-        const discountPercent = {{ (float) ($discountPercent ?? 0) }};
+        const discountAmount = {{ (float) ($discountAmount ?? 0) }};
         const threshold = {{ (float) ($freeShippingMin ?? 0) }};
         const freeLabel = @json(__('checkout.free_shipping'));
-        const deliveryLabel = @json(__('checkout.delivery_fees'));
         const unlockedLabel = @json(__('checkout.free_shipping_unlocked'));
         const remainingTpl = @json(__('checkout.free_shipping_remaining', ['amount' => '__AMOUNT__']));
         const subtotalEl = document.getElementById('checkout-subtotal');
@@ -255,28 +258,14 @@
         }
 
         function merchandise() {
-            const discount = round2(subtotal * (discountPercent / 100));
-            return round2(subtotal - discount);
+            return round2(subtotal - discountAmount);
         }
 
         function qualifies() {
             return threshold > 0 && merchandise() >= threshold;
         }
 
-        function updateCityLabels() {
-            if (!citySelect) return;
-            const free = qualifies();
-            citySelect.querySelectorAll('option[data-name]').forEach(function (opt) {
-                const name = opt.dataset.name;
-                const base = round2(opt.dataset.baseFee || opt.dataset.fee || 0);
-                opt.textContent = free
-                    ? (name + ' - ' + freeLabel)
-                    : (name + ' - ' + base + ' LE ' + deliveryLabel);
-            });
-        }
-
         function recalc() {
-            updateCityLabels();
             const base = round2(citySelect?.selectedOptions[0]?.dataset.baseFee || citySelect?.selectedOptions[0]?.dataset.fee || 0);
             const fee = qualifies() ? 0 : base;
             const total = round2(merchandise() + fee);

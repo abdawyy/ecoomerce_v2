@@ -63,6 +63,16 @@
                             </div>
                         </div>
 
+                        @if (!empty($voucher))
+                            <div class="d-flex justify-content-between align-items-center mt-3 text-success">
+                                <span>{{ __('vouchers.line', ['name' => $voucher->name]) }}</span>
+                                <span class="fw-bolder">- LE {{ number_format($discountAmount ?? 0, 2) }}</span>
+                            </div>
+                        @endif
+                        @if (!empty($discountNotice))
+                            <p class="small text-muted mb-0 mt-1">{{ $discountNotice }}</p>
+                        @endif
+
                         <div class="d-flex justify-content-between align-items-center mt-3">
                             <h6 class="fw-bolder mb-0">{{ __('checkout.total') }}</h6>
                             <h6 class="fw-bolder mb-0">LE {{ number_format($total, 2) }}</h6>

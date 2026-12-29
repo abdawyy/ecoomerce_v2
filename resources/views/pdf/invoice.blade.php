@@ -71,7 +71,7 @@
         <tr><td>{{ __('pdf.subtotal') }}</td><td>{{ number_format($totals['subtotal'], 2) }} {{ __('pdf.currency') }}</td></tr>
         @if ($totals['discountAmount'] > 0)
             <tr>
-                <td>{{ __('pdf.discount') }} @if($order->discountCodes)({{ $order->discountCodes->code }} {{ $totals['discountPercent'] }}%)@endif</td>
+                <td>@if ($order->voucherDiscount() > 0){{ __('vouchers.line', ['name' => $order->voucher_name]) }}@else{{ __('pdf.discount') }} @if($order->discountCodes)({{ $order->discountCodes->code }} {{ $totals['discountPercent'] }}%)@endif @endif</td>
                 <td>-{{ number_format($totals['discountAmount'], 2) }} {{ __('pdf.currency') }}</td>
             </tr>
         @endif

@@ -19,6 +19,8 @@ return [
         'code' => 'الرمز',
         'discount percentage' => 'نسبة الخصم',
         'expiry date' => 'تاريخ الانتهاء',
+        'discount amount' => 'قيمة الخصم',
+        'minimum order' => 'الحد الأدنى للطلب',
         'status' => 'الحالة',
         'city' => 'المدينة',
         'total amount' => 'المبلغ الإجمالي',

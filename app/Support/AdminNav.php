@@ -45,9 +45,10 @@ class AdminNav
                         self::child('categories.list', 'admin_sidebar.view_categories', Route::is('categories.list'), 'categories'),
                         self::child('categories.edit', 'admin_sidebar.add_category', Route::is('categories.edit'), 'categories', null, [], 'warning', AdminListReturn::addUrl('categories.edit', 'categories')),
                     ]),
-                    self::collapse('discount-nav', 'admin_sidebar.discount_codes', 'bi-percent', Route::is('discountCodes.*'), 'discounts', [
+                    self::collapse('discount-nav', 'admin_sidebar.discount_codes', 'bi-percent', Route::is('discountCodes.*') || Route::is('vouchers.*'), 'discounts', [
                         self::child('discountCodes.list', 'admin_sidebar.view_discount_codes', Route::is('discountCodes.list'), 'discounts'),
                         self::child('discountCodes.edit', 'admin_sidebar.add_discount_code', Route::is('discountCodes.edit'), 'discounts', null, [], 'warning', AdminListReturn::addUrl('discountCodes.edit', 'discountCodes')),
+                        self::child('vouchers.list', 'admin_sidebar.vouchers', Route::is('vouchers.*'), 'discounts'),
                         self::child('discountCodes.freeShipping', 'admin_sidebar.free_shipping', Route::is('discountCodes.freeShipping'), 'discounts'),
                     ]),
                 ],
@@ -56,6 +57,7 @@ class AdminNav
                 'heading' => 'admin_sidebar.section_store',
                 'items' => [
                     self::link('admin.settings.branding', 'admin_sidebar.branding', 'bi-palette', Route::is('admin.settings.branding'), 'branding'),
+                    self::link('admin.settings.shippingPolicy', 'admin_sidebar.shipping_policy', 'bi-truck', Route::is('admin.settings.shippingPolicy'), 'branding'),
                     self::link('admin.homeCards.edit', 'admin_sidebar.home_cards', 'bi-grid-3x2-gap', Route::is('admin.homeCards.*'), 'home_cards'),
                     self::link('admin.homeBrands.edit', 'admin_sidebar.shop_by_brand', 'bi-tags', Route::is('admin.homeBrands.*'), 'home_brands'),
                     self::link('admin.settings.seo', 'seo.title', 'bi-search', Route::is('admin.settings.seo'), 'seo'),

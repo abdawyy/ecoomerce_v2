@@ -34,7 +34,17 @@ class discountCodesController extends Controller
             }
 
             $request->validate([
-                'code' => 'required|string|max:255|unique:discount_codes,code,'.($id ?: 'NULL').',id',
+                'code' => [
+                    'required',
+                    'string',
+                    'max:255',
+                    'unique:discount_codes,code,'.($id ?: 'NULL').',id',
+                    function ($attribute, $value, $fail) {
+                        if (\App\Models\Voucher::codeExists($value)) {
+                            $fail(__('vouchers.code_taken'));
+                        }
+                    },
+                ],
                 'discount_percentage' => 'required|numeric|min:0|max:100',
                 'expiry_date' => $expiryRule,
             ]);

@@ -41,6 +41,8 @@ return [
     'view_discount_codes' => 'View all Discount Codes',
     'add_discount_code' => 'Add Discount Code',
     'free_shipping' => 'Free shipping', // ✅ This is the one you asked for
+    'vouchers' => 'Vouchers',
+    'shipping_policy' => 'Shipping policy',
     'messages_list' => 'Messages List',
     'guides' => 'Size guides',
     'catalog_filters' => 'Catalog filters',

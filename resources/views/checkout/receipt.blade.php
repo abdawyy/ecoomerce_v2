@@ -23,6 +23,9 @@
 
             <div class="text-start receipt-totals rounded-3 p-3 mb-4">
                 <p class="mb-2">{{ __('confirmation.order_id') }} <strong>#{{ $orderID }}</strong></p>
+                @if (($voucherDiscount ?? 0) > 0)
+                    <p class="mb-2">{{ __('vouchers.line', ['name' => $voucherName ?? '']) }} <strong>- {{ number_format($voucherDiscount, 2) }} LE</strong></p>
+                @endif
                 <p class="mb-2">{{ __('confirmation.delivery_fees') }} <strong>{{ $deliveryFees }} LE</strong></p>
                 <p class="mb-0">{{ __('confirmation.total_price') }} <strong>{{ $totalPrice }} LE</strong></p>
             </div>

@@ -306,9 +306,9 @@
                                         </div>
                                         <div class="col-6 mb-3">
                                             <label class="form-label" for="productPrice">{{ __('products.regular_price') }} <x-admin.required /></label>
-                                            <input type="number" placeholder="80" id="productPrice" required
+                                            <input type="text" inputmode="decimal" data-amount placeholder="1,000" id="productPrice" required
                                                 class="form-control @error('price') is-invalid @enderror" name="price"
-                                                value="{{ old('price', $model->price ?? '') }}">
+                                                value="{{ \App\Support\AmountFormat::display(old('price', $model->price ?? '')) }}">
                                             @error('price')
                                                 <div class="invalid-feedback">{{ $message }}</div>
                                             @else

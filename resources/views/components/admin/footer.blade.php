@@ -5,6 +5,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
 <script src="{{ asset('admin/assets/js/admin-theme.js') }}?v={{ filemtime(public_path('admin/assets/js/admin-theme.js')) }}"></script>
 <script src="{{ asset('admin/assets/js/admin-confirm.js') }}?v={{ filemtime(public_path('admin/assets/js/admin-confirm.js')) }}"></script>
+<script src="{{ asset('admin/assets/js/amount-format.js') }}?v={{ filemtime(public_path('admin/assets/js/amount-format.js')) }}"></script>
+@if (request()->routeIs('discountCodes.*', 'vouchers.*'))
+<script src="{{ asset('admin/assets/js/discount-tabs.js') }}?v={{ filemtime(public_path('admin/assets/js/discount-tabs.js')) }}"></script>
+@endif
 <script src="{{ asset('admin/assets/js/main-Dashboard.js') }}?v={{ filemtime(public_path('admin/assets/js/main-Dashboard.js')) }}"></script>
 @auth('admin')
 @php

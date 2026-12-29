@@ -162,11 +162,16 @@ class AdminAccess
                 'admin.discountCodes.toggleStatus',
                 'discountCodes.freeShipping',
                 'discountCodes.freeShipping.update',
+                'vouchers.list',
+                'vouchers.edit',
+                'vouchers.toggle',
             ],
             'branding' => [
                 'admin.settings.branding',
                 'admin.settings.branding.update',
                 'admin.settings.pdf.preview',
+                'admin.settings.shippingPolicy',
+                'admin.settings.shippingPolicy.update',
             ],
             'home_cards' => [
                 'admin.homeCards.edit',

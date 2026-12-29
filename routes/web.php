@@ -169,12 +169,17 @@ Route::middleware(['admin'])->group(function () {
         Route::post('/admin/discountCodes/status/{id}', [discountCodesController::class, 'toggleUserStatus'])->name('admin.discountCodes.toggleStatus');
         Route::get('admin/discountCodes/free-shipping', [discountCodesController::class, 'freeShipping'])->name('discountCodes.freeShipping');
         Route::post('admin/discountCodes/free-shipping', [discountCodesController::class, 'updateFreeShipping'])->name('discountCodes.freeShipping.update');
+        Route::get('admin/vouchers/list', [\App\Http\Controllers\VoucherController::class, 'list'])->name('vouchers.list');
+        Route::match(['get', 'post'], 'admin/vouchers/edit/{id?}', [\App\Http\Controllers\VoucherController::class, 'edit'])->name('vouchers.edit');
+        Route::post('admin/vouchers/status/{id}', [\App\Http\Controllers\VoucherController::class, 'toggle'])->name('vouchers.toggle');
     });
 
     Route::middleware('admin.can:branding')->group(function () {
         Route::get('admin/settings/branding', [SiteSettingsController::class, 'edit'])->name('admin.settings.branding');
         Route::post('admin/settings/branding', [SiteSettingsController::class, 'update'])->name('admin.settings.branding.update');
         Route::get('admin/settings/pdf-preview', [SiteSettingsController::class, 'pdfPreview'])->name('admin.settings.pdf.preview');
+        Route::get('admin/settings/shipping-policy', [SiteSettingsController::class, 'shippingPolicy'])->name('admin.settings.shippingPolicy');
+        Route::post('admin/settings/shipping-policy', [SiteSettingsController::class, 'updateShippingPolicy'])->name('admin.settings.shippingPolicy.update');
     });
 
     Route::middleware('admin.can:home_cards')->group(function () {

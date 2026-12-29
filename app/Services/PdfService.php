@@ -52,6 +52,10 @@ class PdfService
         $delivery = $order->resolvedDeliveryFee();
         $discountPercent = (float) ($order->discountCodes->discount_percentage ?? 0);
         $discountAmount = round($subtotal * ($discountPercent / 100), 2);
+        if ($order->voucherDiscount() > 0) {
+            $discountPercent = 0.0;
+            $discountAmount = $order->voucherDiscount();
+        }
         $grandTotal = (float) $order->total_amount;
 
         return compact('subtotal', 'delivery', 'discountPercent', 'discountAmount', 'grandTotal');

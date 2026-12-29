@@ -80,7 +80,7 @@
                                             @if ($rowHref)
                                                 @php
                                                     $rowPath = parse_url($rowHref, PHP_URL_PATH) ?: '';
-                                                    $isEditAction = (bool) preg_match('#^/admin/(products|categories|discountCodes|cities|type|guides)/edit|^/admin/edit/#', $rowPath);
+                                                    $isEditAction = (bool) preg_match('#^/admin/(products|categories|discountCodes|vouchers|cities|type|guides)/edit|^/admin/edit/#', $rowPath);
                                                 @endphp
                                                 <x-admin.view-link :href="$rowHref" :label="$isEditAction ? __('table.edit') : __('table.view')" />
                                             @endif

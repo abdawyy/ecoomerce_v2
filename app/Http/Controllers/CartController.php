@@ -10,6 +10,9 @@ use App\Rules\ValidPromoCode;
 use App\Services\AnalyticsService;
 use App\Services\GuestCartMergeService;
 use App\Services\MetaPixelService;
+use App\Models\Voucher;
+use App\Services\OrderDiscountService;
+use App\Support\AmountFormat;
 use App\Services\ShippingService;
 use App\Traits\Apptraits;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -241,47 +244,66 @@ class CartController extends Controller
         ]);
 
         $promo = discountCodes::findUsable($code);
-        if (! $promo) {
+        $voucher = $promo ? null : Voucher::findUsableCode($code);
+        if (! $promo && ! $voucher) {
             return redirect()->route('cart.index')->with('error', __('checkout.invalid_promo'));
         }
 
-        session(['promo_code' => $code]);
+        session(['promo_code' => $voucher?->code ?? $code]);
+
+        $subtotal = (new shoppingCart)->subtotal(auth()->id());
+        $discount = app(OrderDiscountService::class)->resolve($subtotal, $promo, $voucher);
+        if ($discount['notice']) {
+            return redirect()->route('cart.index');
+        }
+
+        if ($voucher) {
+            return redirect()->route('cart.index')->with('success', __('vouchers.applied', ['amount' => AmountFormat::display($discount['amount'])]));
+        }
 
         return redirect()->route('cart.index')->with('success', __('cart.promo_applied', ['percent' => $promo->discount_percentage]));
     }
 
-    private function resolvedPromo(): ?discountCodes
+    /**
+     * @return array{0: ?discountCodes, 1: ?Voucher}
+     */
+    private function resolvedPromo(): array
     {
         $code = session('promo_code');
-        if (! $code) {
-            return null;
+        if (! is_string($code) || $code === '') {
+            return [null, null];
         }
 
         $promo = discountCodes::findUsable($code);
-        if (! $promo || ! (new ValidPromoCode)->passes('promo_code', $code)) {
-            session()->forget('promo_code');
-
-            return null;
+        if ($promo && (new ValidPromoCode)->passes('promo_code', $code)) {
+            return [$promo, null];
         }
 
-        return $promo;
+        $voucher = $promo ? null : Voucher::findUsableCode($code);
+        if ($voucher) {
+            return [null, $voucher];
+        }
+
+        session()->forget('promo_code');
+
+        return [null, null];
     }
 
     private function cartTotals(?int $userId): array
     {
-        $shipping = app(ShippingService::class);
         $cart = new shoppingCart;
         $subtotal = $cart->subtotal($userId);
-        $promo = $this->resolvedPromo();
-        $discountPercent = (float) ($promo->discount_percentage ?? 0);
-        $discountAmount = $shipping->money($subtotal * ($discountPercent / 100));
-        $merchandise = $shipping->merchandiseAfterDiscount($subtotal, $discountPercent);
+        [$promo, $codedVoucher] = $this->resolvedPromo();
+        $discount = app(OrderDiscountService::class)->resolve($subtotal, $promo, $codedVoucher);
+        $merchandise = $discount['merchandise'];
 
         return array_merge([
             'subtotal' => $subtotal,
             'total' => $merchandise,
-            'discountPercent' => $discountPercent,
-            'discountAmount' => $discountAmount,
+            'discountPercent' => $discount['percent'],
+            'discountAmount' => $discount['amount'],
+            'voucher' => $discount['voucher'],
+            'discountNotice' => $discount['notice'],
             'appliedPromo' => $promo?->code ?? session('promo_code'),
             'featuredProducts' => $this->featuredProducts(),
         ], $this->cartShippingHints($merchandise));

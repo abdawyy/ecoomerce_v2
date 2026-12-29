@@ -142,6 +142,65 @@ class BrandingService
         return count($this->cartPolicyParagraphs()) > 0;
     }
 
+    public function shippingPolicyReady(): bool
+    {
+        return Schema::hasTable('site_settings') && Schema::hasColumn('site_settings', 'shipping_policy_body_en');
+    }
+
+    protected function shippingPolicyValue(string $field): string
+    {
+        $column = 'shipping_policy_'.$field.'_'.(app()->getLocale() === 'ar' ? 'ar' : 'en');
+        $attributes = $this->settings()->getAttributes();
+
+        $value = array_key_exists($column, $attributes)
+            ? $attributes[$column]
+            : config('shipping_policy.defaults.'.$column);
+
+        return trim(strip_tags((string) $value));
+    }
+
+    public function shippingPolicyTitle(): string
+    {
+        return $this->shippingPolicyValue('title') ?: __('shipping_policy.title');
+    }
+
+    /**
+     * @return array<int, array{heading: ?string, paragraphs: array<int, string>}>
+     */
+    public function shippingPolicySections(): array
+    {
+        $body = $this->shippingPolicyValue('body');
+        if ($body === '') {
+            return [];
+        }
+
+        $sections = [];
+        foreach (preg_split("/\r\n|\n|\r/", $body) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+
+            if (preg_match('/^[\d٠-٩]+[.)\-]\s*\S/u', $line)) {
+                $sections[] = ['heading' => $line, 'paragraphs' => []];
+
+                continue;
+            }
+
+            if ($sections === []) {
+                $sections[] = ['heading' => null, 'paragraphs' => []];
+            }
+            $sections[array_key_last($sections)]['paragraphs'][] = $line;
+        }
+
+        return $sections;
+    }
+
+    public function hasShippingPolicy(): bool
+    {
+        return $this->shippingPolicyValue('body') !== '';
+    }
+
     /**
      * @return array<int, string>
      */

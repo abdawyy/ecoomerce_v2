@@ -32,6 +32,11 @@
                 </div>
             </div>
 
+            @if ($order->voucherDiscount() > 0)
+                <p class="mb-0 small text-muted">
+                    {{ __('vouchers.line', ['name' => $order->voucher_name]) }}: <strong>- {{ number_format($order->voucherDiscount(), 2) }} {{ __('account.currency') }}</strong>
+                </p>
+            @endif
             @if ($order->discountCodes)
                 <p class="mb-0 small text-muted">
                     {{ __('account.discount') }}: <strong>{{ $order->discountCodes->code }}</strong>
