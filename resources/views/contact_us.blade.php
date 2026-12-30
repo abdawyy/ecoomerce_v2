@@ -69,6 +69,19 @@
         margin: 12px 0;
     }
 
+    .contact-errors {
+        margin: 0 0 12px;
+        padding: 10px 12px;
+        border: 1px solid #f1c0c0;
+        border-radius: 6px;
+        background: #fff5f5;
+        color: #9b1c1c;
+    }
+
+    .contact-errors p {
+        margin: 0;
+    }
+
     [data-bs-theme="dark"] .contact-container {
         background: #161b22;
         border-color: #30363d;
@@ -90,22 +103,26 @@
     <div class="contact-form">
         <x-alert-success />
 
-        <form action="{{ route('contact.send') }}" method="post">
+        <form action="{{ route('contact.send') }}" method="post" autocomplete="off">
             @csrf
-            <input type="text" name="name" placeholder="{{ __('web.name_placeholder') }}" required>
-            <input type="email" name="email" placeholder="{{ __('web.email_placeholder') }}" required>
-            <input type="tel" name="phone" placeholder="{{ __('web.phone') }}" required>
-            <textarea name="message" rows="5" placeholder="{{ __('web.message_placeholder') }}" required></textarea>
+            @if ($errors->any())
+                <div class="contact-errors">
+                    @foreach ($errors->all() as $error)
+                        <p>{{ $error }}</p>
+                    @endforeach
+                </div>
+            @endif
+            <input type="text" name="name" placeholder="{{ __('web.name_placeholder') }}" value="{{ old('name') }}" required>
+            <input type="email" name="email" placeholder="{{ __('web.email_placeholder') }}" value="{{ old('email') }}" required>
+            <input type="tel" name="phone" placeholder="{{ __('web.phone') }}" value="{{ old('phone') }}" required>
+            <textarea name="message" rows="5" placeholder="{{ __('web.message_placeholder') }}" required>{{ old('message') }}</textarea>
             <div class="contact-hp" aria-hidden="true">
-                <label for="company_website">Company website</label>
-                <input type="text" name="company_website" id="company_website" value="" tabindex="-1" autocomplete="off">
+                <label for="hp_token">Leave blank</label>
+                <input type="text" name="hp_token" id="hp_token" value="" tabindex="-1" autocomplete="off">
             </div>
             @if (filled(config('services.recaptcha.site_key')))
                 <div class="g-recaptcha" data-sitekey="{{ config('services.recaptcha.site_key') }}"></div>
             @endif
-            @error('g-recaptcha-response')<p class="text-danger small">{{ $message }}</p>@enderror
-            @error('message')<p class="text-danger small">{{ $message }}</p>@enderror
-            @error('company_website')<p class="text-danger small">{{ $message }}</p>@enderror
             <button type="submit">{{ __('web.send_button') }}</button>
         </form>
     </div>

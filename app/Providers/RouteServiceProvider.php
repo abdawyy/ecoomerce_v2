@@ -29,7 +29,14 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('contact-form', function (Request $request) {
-            return Limit::perMinutes(10, 3)->by($request->ip());
+            return Limit::perMinutes(10, 3)
+                ->by($request->ip())
+                ->response(function () {
+                    return redirect()
+                        ->route('contact.show')
+                        ->withInput()
+                        ->withErrors(['message' => __('web.contact_limited')]);
+                });
         });
 
         $this->routes(function () {

@@ -64,10 +64,10 @@ class ContactFormProtectionTest extends TestCase
     {
         $this->from(route('contact.show'))
             ->post(route('contact.send'), $this->validPayload([
-                'company_website' => 'https://spam.example',
+                'hp_token' => 'https://spam.example',
             ]))
             ->assertRedirect(route('contact.show'))
-            ->assertSessionHasErrors('company_website');
+            ->assertSessionHasErrors('hp_token');
 
         $this->assertSame(0, Message::query()->count());
         $this->assertCount(0, $this->sentRecipients());
@@ -94,9 +94,12 @@ class ContactFormProtectionTest extends TestCase
             ]))->assertRedirect();
         }
 
-        $this->post(route('contact.send'), $this->validPayload([
-            'email' => 'customer4@example.com',
-        ]))->assertStatus(429);
+        $this->from(route('contact.show'))
+            ->post(route('contact.send'), $this->validPayload([
+                'email' => 'customer4@example.com',
+            ]))
+            ->assertRedirect(route('contact.show'))
+            ->assertSessionHasErrors('message');
 
         $this->assertSame(3, Message::query()->count());
     }

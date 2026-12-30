@@ -20,7 +20,7 @@ class ContactRequest extends FormRequest
             'email' => 'required|email',
             'phone' => 'required|string|max:20',
             'message' => 'required|string|max:2000',
-            'company_website' => 'nullable|string|max:0',
+            'hp_token' => 'nullable|string|max:0',
             'g-recaptcha-response' => app(ContactFormGuard::class)->required($this) ? 'required|string' : 'nullable|string',
         ];
     }
@@ -47,7 +47,7 @@ class ContactRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'company_website.max' => __('web.contact_rejected'),
+            'hp_token.max' => __('web.contact_rejected'),
             'g-recaptcha-response.required' => __('web.contact_captcha'),
         ];
     }
