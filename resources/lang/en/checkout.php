@@ -13,7 +13,7 @@ return [
     'postal_code' => 'Postal Code',
     'country' => 'Area',
     'phone_number' => 'Phone Number',
-    'phone_digits' => 'The phone number must be 11 digits.',
+    'phone_digits' => 'Enter an Egyptian mobile number: 11 digits starting with 010, 011, 012, or 015.',
     'promo_code' => 'Promo Code (Optional)',
     'enter_promo' => 'Enter promo code',
     'summary' => 'Summary',

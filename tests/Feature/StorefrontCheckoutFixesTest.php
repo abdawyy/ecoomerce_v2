@@ -188,7 +188,7 @@ class StorefrontCheckoutFixesTest extends TestCase
             'quantity' => 1,
         ]);
 
-        foreach (['0101234567', '010123456789', '010-1234567'] as $phone) {
+        foreach (['0101234567', '010123456789', '010-1234567', '01312345678', '12345678901'] as $phone) {
             $this->actingAs($user)
                 ->from(route('checkout'))
                 ->withSession(['checkout_token' => 'tok-phone'])

@@ -139,7 +139,7 @@
                                         <label for="phone_number" class="form-label">{{ __('checkout.phone_number') }}</label>
                                         <input type="text" name="phone_number" id="phone_number"
                                                class="form-control @error('phone_number') is-invalid @enderror"
-                                               value="{{ old('phone_number') }}" inputmode="numeric" maxlength="11" required>
+                                               value="{{ old('phone_number') }}" inputmode="numeric" maxlength="11" pattern="01[0125][0-9]{8}" required>
                                         @error('phone_number')<div class="text-danger small">{{ $message }}</div>@enderror
                                     </div>
 
