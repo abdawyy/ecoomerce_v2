@@ -72,6 +72,21 @@ class ContactFormProtectionTest extends TestCase
         $this->assertSame(0, Message::query()->count());
     }
 
+    public function test_phone_number_with_country_code_is_accepted(): void
+    {
+        $this->from(route('contact.show'))
+            ->post(route('contact.send'), $this->validPayload([
+                'phone' => '+20 10 1234 5678',
+            ]))
+            ->assertRedirect(route('contact.show'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('messages', [
+            'email' => 'customer@example.com',
+            'phone' => '01012345678',
+        ]);
+    }
+
     public function test_filled_hidden_field_is_rejected(): void
     {
         $this->from(route('contact.show'))
