@@ -17,8 +17,12 @@
         if (document.visibilityState !== 'visible') {
             return;
         }
+        const token = csrfToken();
+        if (!token) {
+            return;
+        }
         const data = new FormData();
-        data.append('_token', csrfToken());
+        data.append('_token', token);
         fetch(pingUrl, {
             method: 'POST',
             body: data,
@@ -26,6 +30,7 @@
             headers: {
                 Accept: 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': token,
             },
         }).catch(function () {});
     }

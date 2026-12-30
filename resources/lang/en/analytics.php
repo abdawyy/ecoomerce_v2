@@ -2,6 +2,7 @@
 
 return [
     'title' => 'Analytics',
+    'js_visit_rule' => 'A visit is counted only after the browser runs JavaScript and sends the presence ping. Visits with JavaScript blocked or failed are not counted.',
     'live_now' => 'Live now',
     'range' => 'Date range',
     'export' => 'Export CSV',

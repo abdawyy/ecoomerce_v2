@@ -61,7 +61,7 @@ return [
 <p><strong>Settings → SEO</strong> controls meta titles, descriptions, Open Graph tags, and per-page SEO. The sitemap is at <strong>/sitemap.xml</strong>.</p>
 
 <h2 class="section">9. Analytics</h2>
-<p><strong>Analytics</strong> shows page views, product views, revenue trends, top products, traffic by hour, sales by city, and live visitors. Export CSV for reports.</p>
+<p><strong>Analytics</strong> shows page views, product views, revenue trends, top products, traffic by hour, sales by city, and live visitors. A visit is counted only after the browser runs JavaScript and sends the presence ping. Visits with JavaScript blocked or failed are not counted. Export CSV for reports.</p>
 
 <h2 class="section">10. Guides & PDFs</h2>
 <ol>

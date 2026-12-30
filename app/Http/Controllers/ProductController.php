@@ -857,7 +857,7 @@ class ProductController extends Controller
         try {
             $meta = app(MetaPixelService::class);
             $sendCapi = $meta->shouldSendViewContentCapi($product, $request, $analytics);
-            $analytics->recordProductView($product, $request);
+            $analytics->queuePendingView($request, null, $product->id);
             $payload = $meta->productCustomData($product, 1);
             if ($sendCapi) {
                 $meta->sendCapi('ViewContent', $payload, $request);

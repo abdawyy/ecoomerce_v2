@@ -20,6 +20,7 @@
                 <div class="min-w-0">
                     <h1>{{ __('analytics.title') }}</h1>
                     <p class="text-muted mb-0">{{ $start->format('Y-m-d') }} — {{ $end->format('Y-m-d') }}</p>
+                    <p class="text-muted small mb-0 mt-1">{{ __('analytics.js_visit_rule') }}</p>
                 </div>
                 <div id="live-badge" class="badge bg-success fs-6 px-3 py-2">
                     {{ __('analytics.live_now') }}: <span id="live-count">{{ $liveCount }}</span>

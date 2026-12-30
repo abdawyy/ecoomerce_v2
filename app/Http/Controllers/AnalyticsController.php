@@ -60,13 +60,41 @@ class AnalyticsController extends Controller
 
     public function pingPresence(Request $request, AnalyticsService $analytics)
     {
-        $analytics->touchPresence($request, heartbeat: true);
+        if (! $analytics->hasAnalyticsSession($request) || $analytics->isBot($request->userAgent())) {
+            return response()->noContent();
+        }
+
+        $pending = $request->session()->get(AnalyticsService::PENDING_VIEWS_KEY, []);
+        $hasPending = is_array($pending) && $pending !== [];
+
+        if ($analytics->isReplayPing($request) && ! $hasPending) {
+            $analytics->touchPresence($request, heartbeat: true);
+
+            return response()->noContent();
+        }
+
+        $last = $analytics->flushPendingViews($request);
+        if (is_array($last)) {
+            $analytics->touchPresence(
+                $request,
+                $last['page_key'] ?? null,
+                isset($last['product_id']) ? (int) $last['product_id'] : null,
+                false,
+                isset($last['path']) ? (string) $last['path'] : null
+            );
+        } else {
+            $analytics->touchPresence($request, heartbeat: true);
+        }
 
         return response()->noContent();
     }
 
     public function leavePresence(Request $request, AnalyticsService $analytics)
     {
+        if (! $analytics->hasAnalyticsSession($request) || $analytics->isBot($request->userAgent())) {
+            return response()->noContent();
+        }
+
         $analytics->leavePresence($request);
 
         return response()->noContent();

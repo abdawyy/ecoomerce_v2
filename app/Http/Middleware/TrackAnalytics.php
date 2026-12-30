@@ -17,11 +17,14 @@ class TrackAnalytics
             return $response;
         }
 
+        $analytics = app(AnalyticsService::class);
+        if ($analytics->isBot($request->userAgent())) {
+            return $response;
+        }
+
         $pageKey = $this->resolvePageKey($request);
-        if ($pageKey) {
-            app(AnalyticsService::class)->recordPageView($pageKey, $request);
-        } else {
-            app(AnalyticsService::class)->touchPresence($request);
+        if ($pageKey && $pageKey !== 'guide_download') {
+            $analytics->queuePendingView($request, $pageKey);
         }
 
         return $response;

@@ -15,6 +15,7 @@ use App\Models\VisitorPresence;
 use App\Support\OrderStatus;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -30,6 +31,8 @@ class AnalyticsService
     public const EVENT_SEARCH = 'search';
 
     public const EVENT_REGISTER = 'register';
+
+    public const PENDING_VIEWS_KEY = 'analytics_pending_views';
 
     public function sessionId(Request $request): string
     {
@@ -79,7 +82,112 @@ class AnalyticsService
 
     public function isBot(?string $userAgent): bool
     {
-        return (bool) preg_match('/bot|crawl|spider|slurp|bingpreview|facebookexternalhit/i', (string) $userAgent);
+        $ua = trim((string) $userAgent);
+        if ($ua === '') {
+            return true;
+        }
+
+        $patterns = config('analytics.bot_user_agent_patterns', []);
+        foreach ($patterns as $pattern) {
+            $pattern = trim((string) $pattern);
+            if ($pattern !== '' && preg_match('/'.preg_quote($pattern, '/').'/i', $ua)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function hasAnalyticsSession(Request $request): bool
+    {
+        return $request->hasSession() && $request->session()->isStarted();
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    public function queuePendingView(Request $request, ?string $pageKey = null, ?int $productId = null, array $extra = []): void
+    {
+        if (! $this->hasAnalyticsSession($request) || $this->isBot($request->userAgent())) {
+            return;
+        }
+
+        if ($pageKey === null && $productId === null) {
+            return;
+        }
+
+        $queue = $request->session()->get(self::PENDING_VIEWS_KEY, []);
+        if (! is_array($queue)) {
+            $queue = [];
+        }
+
+        $queue[] = array_merge([
+            'page_key' => $pageKey,
+            'path' => $request->path(),
+            'product_id' => $productId,
+            'referrer' => Str::limit($request->headers->get('referer', ''), 500),
+            'user_agent' => Str::limit($request->userAgent() ?? '', 500),
+            'queued_at' => now()->toIso8601String(),
+        ], $extra);
+
+        $limit = max(1, (int) config('analytics.pending_view_queue_limit', 20));
+        if (count($queue) > $limit) {
+            $queue = array_slice($queue, -$limit);
+        }
+
+        $request->session()->put(self::PENDING_VIEWS_KEY, array_values($queue));
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function flushPendingViews(Request $request): ?array
+    {
+        if (! $this->hasAnalyticsSession($request) || $this->isBot($request->userAgent())) {
+            return null;
+        }
+
+        $queue = $request->session()->pull(self::PENDING_VIEWS_KEY, []);
+        if (! is_array($queue) || $queue === []) {
+            return null;
+        }
+
+        $last = null;
+        foreach ($queue as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $pageKey = $item['page_key'] ?? null;
+            $productId = isset($item['product_id']) ? (int) $item['product_id'] : null;
+
+            if (is_string($pageKey) && $pageKey !== '') {
+                $this->recordPageView($pageKey, $request, $productId, $item);
+            }
+
+            if ($productId) {
+                $product = products::find($productId);
+                if ($product) {
+                    $this->recordProductView($product, $request, $item);
+                }
+            }
+
+            $last = $item;
+        }
+
+        return $last;
+    }
+
+    public function isReplayPing(Request $request): bool
+    {
+        if (! $this->hasAnalyticsSession($request)) {
+            return true;
+        }
+
+        $seconds = max(1, (int) config('analytics.presence_replay_seconds', 2));
+        $key = 'analytics-ping-replay:'.$request->session()->getId();
+
+        return ! Cache::add($key, 1, now()->addSeconds($seconds));
     }
 
     /**
@@ -87,7 +195,7 @@ class AnalyticsService
      */
     public function recordEvent(string $eventName, Request $request, array $properties = [], ?int $productId = null, ?int $orderId = null, ?int $guestId = null): void
     {
-        if (! Schema::hasTable('customer_events')) {
+        if (! Schema::hasTable('customer_events') || $this->isBot($request->userAgent())) {
             return;
         }
 
@@ -118,7 +226,7 @@ class AnalyticsService
             return;
         }
 
-        if (! Schema::hasTable('customer_events')) {
+        if (! Schema::hasTable('customer_events') || $this->isBot($request->userAgent())) {
             return;
         }
 
@@ -137,13 +245,17 @@ class AnalyticsService
         $this->recordEvent(self::EVENT_SEARCH, $request, ['q' => $term]);
     }
 
-    public function recordProductView(products $product, Request $request): void
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    public function recordProductView(products $product, Request $request, array $context = []): void
     {
         if (! Schema::hasTable('product_views')) {
             return;
         }
 
-        if ($this->isBot($request->userAgent())) {
+        $userAgent = (string) ($context['user_agent'] ?? $request->userAgent());
+        if ($this->isBot($userAgent)) {
             return;
         }
 
@@ -164,29 +276,47 @@ class AnalyticsService
             'user_id' => auth()->id(),
             'session_id' => $sessionId,
             'ip_hash' => hash('sha256', $request->ip().config('app.key')),
-            'user_agent' => Str::limit($request->userAgent() ?? '', 500),
-            'referrer' => Str::limit($request->headers->get('referer', ''), 500),
+            'user_agent' => Str::limit($userAgent, 500),
+            'referrer' => Str::limit((string) ($context['referrer'] ?? $request->headers->get('referer', '')), 500),
             'locale' => app()->getLocale(),
             'viewed_at' => now(),
         ]);
     }
 
-    public function recordPageView(string $pageKey, Request $request, ?int $productId = null): void
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    public function recordPageView(string $pageKey, Request $request, ?int $productId = null, array $context = []): void
     {
         if (! Schema::hasTable('page_views')) {
             return;
         }
 
-        if ($this->isBot($request->userAgent())) {
+        $userAgent = (string) ($context['user_agent'] ?? $request->userAgent());
+        if ($this->isBot($userAgent)) {
             return;
         }
 
-        $referrer = Str::limit($request->headers->get('referer', ''), 500);
+        $sessionId = $this->sessionId($request);
+        $throttleMinutes = max(0, (int) config('analytics.page_view_throttle_minutes', 2));
+        if ($throttleMinutes > 0) {
+            $recent = PageView::where('session_id', $sessionId)
+                ->where('page_key', $pageKey)
+                ->where('viewed_at', '>=', now()->subMinutes($throttleMinutes))
+                ->exists();
+            if ($recent) {
+                $this->touchPresence($request, $pageKey, $productId, false, $context['path'] ?? null);
+
+                return;
+            }
+        }
+
+        $referrer = Str::limit((string) ($context['referrer'] ?? $request->headers->get('referer', '')), 500);
         $payload = [
             'page_key' => $pageKey,
-            'path' => $request->path(),
+            'path' => (string) ($context['path'] ?? $request->path()),
             'user_id' => auth()->id(),
-            'session_id' => $this->sessionId($request),
+            'session_id' => $sessionId,
             'ip_hash' => hash('sha256', $request->ip().config('app.key')),
             'locale' => app()->getLocale(),
             'viewed_at' => now(),
@@ -196,7 +326,7 @@ class AnalyticsService
             $payload['referrer'] = $referrer;
         }
         if (Schema::hasColumn('page_views', 'device')) {
-            $payload['device'] = $this->deviceFromUserAgent($request->userAgent());
+            $payload['device'] = $this->deviceFromUserAgent($userAgent);
         }
         if (Schema::hasColumn('page_views', 'traffic_source')) {
             $payload['traffic_source'] = $this->trafficSource($referrer, $request);
@@ -204,12 +334,12 @@ class AnalyticsService
 
         PageView::create($payload);
 
-        $this->touchPresence($request, $pageKey, $productId);
+        $this->touchPresence($request, $pageKey, $productId, false, $context['path'] ?? null);
     }
 
-    public function touchPresence(Request $request, ?string $pageKey = null, ?int $productId = null, bool $heartbeat = false): void
+    public function touchPresence(Request $request, ?string $pageKey = null, ?int $productId = null, bool $heartbeat = false, ?string $path = null): void
     {
-        if (! Schema::hasTable('visitor_presence') || $this->isBot($request->userAgent())) {
+        if (! Schema::hasTable('visitor_presence') || $this->isBot($request->userAgent()) || ! $this->hasAnalyticsSession($request)) {
             return;
         }
 
@@ -226,9 +356,13 @@ class AnalyticsService
         if (! $presence->exists) {
             $presence->first_seen_at = now();
         }
+        $currentPath = $path !== null && $path !== ''
+            ? '/'.ltrim($path, '/')
+            : '/'.$request->path();
+
         $presence->fill([
             'user_id' => auth()->id(),
-            'current_path' => '/'.$request->path(),
+            'current_path' => $currentPath,
             'current_page_key' => $pageKey,
             'product_id' => $productId,
             'locale' => app()->getLocale(),
@@ -239,7 +373,7 @@ class AnalyticsService
 
     public function leavePresence(Request $request): void
     {
-        if (! Schema::hasTable('visitor_presence')) {
+        if (! Schema::hasTable('visitor_presence') || ! $this->hasAnalyticsSession($request) || $this->isBot($request->userAgent())) {
             return;
         }
 
@@ -557,8 +691,12 @@ class AnalyticsService
             return $hours;
         }
 
+        $hourExpr = DB::connection()->getDriverName() === 'sqlite'
+            ? "cast(strftime('%H', viewed_at) as integer)"
+            : 'HOUR(viewed_at)';
+
         $rows = PageView::query()
-            ->select(DB::raw('HOUR(viewed_at) as hr'), DB::raw('COUNT(*) as cnt'))
+            ->select(DB::raw($hourExpr.' as hr'), DB::raw('COUNT(*) as cnt'))
             ->whereBetween('viewed_at', [$start, $end])
             ->groupBy('hr')
             ->get();
@@ -664,13 +802,13 @@ class AnalyticsService
         $buyers = orders::query()
             ->whereBetween('created_at', [$start, $end])
             ->whereIn('status', OrderStatus::completedValues())
-            ->selectRaw('COALESCE(user_id, CONCAT("g-", guest_id)) as buyer_key, COUNT(*) as order_count, SUM(total_amount) as revenue')
+            ->selectRaw('COALESCE(user_id, '.$this->guestBuyerKeyExpression().') as buyer_key, COUNT(*) as order_count, SUM(total_amount) as revenue')
             ->groupBy('buyer_key')
             ->get();
 
         $firstOrders = orders::query()
             ->whereIn('status', OrderStatus::completedValues())
-            ->selectRaw('COALESCE(user_id, CONCAT("g-", guest_id)) as buyer_key, MIN(created_at) as first_at')
+            ->selectRaw('COALESCE(user_id, '.$this->guestBuyerKeyExpression().') as buyer_key, MIN(created_at) as first_at')
             ->groupBy('buyer_key')
             ->pluck('first_at', 'buyer_key');
 
@@ -831,13 +969,31 @@ class AnalyticsService
         });
     }
 
+    protected function guestBuyerKeyExpression(): string
+    {
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            return "('g-' || guest_id)";
+        }
+
+        return 'CONCAT("g-", guest_id)';
+    }
+
+    protected function weekdayExpression(): string
+    {
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            return "((cast(strftime('%w', created_at) as integer) + 6) % 7)";
+        }
+
+        return 'WEEKDAY(created_at)';
+    }
+
     public function salesByWeekday(Carbon $start, Carbon $end): array
     {
         $days = array_fill(0, 7, ['orders' => 0, 'revenue' => 0.0]);
         $rows = orders::query()
             ->whereBetween('created_at', [$start, $end])
             ->whereIn('status', OrderStatus::completedValues())
-            ->selectRaw('WEEKDAY(created_at) as wd, COUNT(*) as cnt, SUM(total_amount) as rev')
+            ->selectRaw($this->weekdayExpression().' as wd, COUNT(*) as cnt, SUM(total_amount) as rev')
             ->groupBy('wd')
             ->get();
 
