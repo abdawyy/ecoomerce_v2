@@ -57,6 +57,18 @@
         background-color: #333;
     }
 
+    .contact-hp {
+        position: absolute;
+        left: -10000px;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+
+    .g-recaptcha {
+        margin: 12px 0;
+    }
+
     [data-bs-theme="dark"] .contact-container {
         background: #161b22;
         border-color: #30363d;
@@ -84,9 +96,25 @@
             <input type="email" name="email" placeholder="{{ __('web.email_placeholder') }}" required>
             <input type="tel" name="phone" placeholder="{{ __('web.phone') }}" required>
             <textarea name="message" rows="5" placeholder="{{ __('web.message_placeholder') }}" required></textarea>
+            <div class="contact-hp" aria-hidden="true">
+                <label for="company_website">Company website</label>
+                <input type="text" name="company_website" id="company_website" value="" tabindex="-1" autocomplete="off">
+            </div>
+            @if (filled(config('services.recaptcha.site_key')))
+                <div class="g-recaptcha" data-sitekey="{{ config('services.recaptcha.site_key') }}"></div>
+            @endif
+            @error('g-recaptcha-response')<p class="text-danger small">{{ $message }}</p>@enderror
+            @error('message')<p class="text-danger small">{{ $message }}</p>@enderror
+            @error('company_website')<p class="text-danger small">{{ $message }}</p>@enderror
             <button type="submit">{{ __('web.send_button') }}</button>
         </form>
     </div>
 </div>
+
+@if (filled(config('services.recaptcha.site_key')))
+    @push('scripts')
+        <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+    @endpush
+@endif
 
 </x-web.layout>

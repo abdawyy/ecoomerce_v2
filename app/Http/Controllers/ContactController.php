@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Http\Requests\ContactRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use App\Models\Message;
 
@@ -23,8 +25,14 @@ class ContactController extends Controller
     }
     public function send(ContactRequest $request)
     {
-        $data = $request->validated();
+        $data = $request->safe()->only(['name', 'email', 'phone', 'message']);
+
+        if (RateLimiter::tooManyAttempts('contact-mail', 20)) {
+            return back()->withInput()->withErrors(['message' => __('web.contact_limited')]);
+        }
+
         Message::storeFromRequest($data);
+        RateLimiter::hit('contact-mail', 3600);
 
         try {
             $this->sendToAdmin($data);
@@ -60,6 +68,11 @@ class ContactController extends Controller
 
     protected function sendAutoReply(array $data): void
     {
+        $replyKey = 'contact-reply:'.strtolower(trim($data['email']));
+        if (! Cache::add($replyKey, 1, now()->addHour())) {
+            return;
+        }
+
         $brand = app(\App\Services\BrandingService::class);
         $siteName = $brand->siteName();
         $from = $brand->supportEmail() ?: config('mail.from.address');
