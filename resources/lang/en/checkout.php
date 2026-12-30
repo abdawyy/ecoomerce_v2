@@ -13,6 +13,7 @@ return [
     'postal_code' => 'Postal Code',
     'country' => 'Area',
     'phone_number' => 'Phone Number',
+    'phone_digits' => 'The phone number must be 11 digits.',
     'promo_code' => 'Promo Code (Optional)',
     'enter_promo' => 'Enter promo code',
     'summary' => 'Summary',

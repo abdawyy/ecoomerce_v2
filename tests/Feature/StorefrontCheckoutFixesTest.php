@@ -174,6 +174,54 @@ class StorefrontCheckoutFixesTest extends TestCase
         $this->assertNotSame($existing->id, (int) orders::first()->address_id);
     }
 
+    public function test_checkout_rejects_phone_numbers_that_are_not_11_digits(): void
+    {
+        $user = User::factory()->create(['is_active' => 1]);
+        $product = $this->makeProduct();
+        $size = $this->makeSize($product);
+        $city = $this->makeCity();
+
+        shoppingCart::create([
+            'user_id' => $user->id,
+            'products_id' => $product->id,
+            'size_id' => $size->id,
+            'quantity' => 1,
+        ]);
+
+        foreach (['0101234567', '010123456789', '010-1234567'] as $phone) {
+            $this->actingAs($user)
+                ->from(route('checkout'))
+                ->withSession(['checkout_token' => 'tok-phone'])
+                ->post(route('checkout.order'), [
+                    'checkout_token' => 'tok-phone',
+                    'full_name' => $user->name,
+                    'address_line1' => 'Phone street',
+                    'city' => $city->id,
+                    'country' => 'Egypt',
+                    'phone_number' => $phone,
+                ])
+                ->assertRedirect(route('checkout'))
+                ->assertSessionHasErrors('phone_number');
+        }
+
+        $this->assertSame(0, orders::count());
+
+        $this->actingAs($user)
+            ->withSession(['checkout_token' => 'tok-phone-ok'])
+            ->post(route('checkout.order'), [
+                'checkout_token' => 'tok-phone-ok',
+                'full_name' => $user->name,
+                'address_line1' => 'Phone street',
+                'city' => $city->id,
+                'country' => 'Egypt',
+                'phone_number' => '01012345678',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(1, orders::count());
+        $this->assertSame('01012345678', orders::first()->address->phone_number);
+    }
+
     public function test_guest_checkout_creates_a_new_guest_user_each_time(): void
     {
         $product = $this->makeProduct();

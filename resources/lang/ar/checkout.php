@@ -13,6 +13,7 @@ return [
     'postal_code' => 'الرمز البريدي',
     'country' => 'منطقة',
     'phone_number' => 'رقم الهاتف',
+    'phone_digits' => 'رقم الهاتف يجب أن يكون 11 رقمًا.',
     'promo_code' => 'كود الخصم (اختياري)',
     'enter_promo' => 'أدخل كود الخصم',
     'summary' => 'ملخص الطلب',

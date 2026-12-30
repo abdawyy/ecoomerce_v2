@@ -84,13 +84,15 @@ class CheckoutController extends Controller
             'address_line2' => 'nullable|string|max:255',
             'city' => ['required', 'integer', Cities::activeIdRule()],
             'country' => 'nullable|string|max:100',
-            'phone_number' => ['required', 'string', 'min:8', 'max:20', 'regex:/^[0-9+\-\s()]+$/'],
+            'phone_number' => ['required', 'string', 'digits:11'],
             'promo_code' => ['nullable', 'string', 'max:50', new ValidPromoCode],
             'saved_address_id' => [
                 'nullable',
                 'integer',
                 Rule::exists('addresses', 'id')->where(fn ($q) => $q->where('user_id', $userId)),
             ],
+        ], [
+            'phone_number.digits' => __('checkout.phone_digits'),
         ]);
 
         if (! $this->cartHasItems($userId, false)) {
@@ -163,8 +165,10 @@ class CheckoutController extends Controller
             'address_line2' => 'nullable|string|max:255',
             'city' => ['required', 'integer', Cities::activeIdRule()],
             'country' => 'nullable|string|max:100',
-            'phone_number' => ['required', 'string', 'min:8', 'max:20', 'regex:/^[0-9+\-\s()]+$/'],
+            'phone_number' => ['required', 'string', 'digits:11'],
             'promo_code' => ['nullable', 'string', 'max:50', new ValidPromoCode],
+        ], [
+            'phone_number.digits' => __('checkout.phone_digits'),
         ]);
 
         if (! $this->cartHasItems(null, true)) {
