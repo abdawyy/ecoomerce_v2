@@ -23,6 +23,7 @@ class AdminAccessTest extends TestCase
         $this->assertTrue(str_starts_with($account->password, '$2y$'));
         $this->assertTrue($account->allows('orders'));
         $this->assertTrue($account->allows('messages'));
+        $this->assertFalse($account->allows('messages_delete'));
         $this->assertTrue($account->allows('customers'));
         $this->assertTrue($account->allows('products'));
         $this->assertFalse($account->allows('dashboard'));

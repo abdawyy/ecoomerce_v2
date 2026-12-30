@@ -5,8 +5,14 @@
 <main id="main">
     <div class="container">
         <div class="row pt-4">
-            <div class="pagetitle mb-3">
+            <div class="pagetitle d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                 <h1 class="mb-0">{{ __('messages.title') }}</h1>
+                @if (! empty($canDelete) && ! empty($hasMessages))
+                    <form method="POST" action="{{ route('admin.contact.deleteAll') }}" data-admin-confirm-message="{{ __('messages.confirm_delete_all') }}" data-admin-confirm-danger="1">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-danger">{{ __('messages.delete_all') }}</button>
+                    </form>
+                @endif
             </div>
 
             <!-- Filter -->

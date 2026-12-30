@@ -74,7 +74,8 @@
                                             $actionCount = ($rowHref ? 1 : 0)
                                                 + (isset($row['is_active']) ? 1 : 0)
                                                 + (isset($row['is_highest']) ? 1 : 0)
-                                                + (isset($row['is_show_on_strip']) ? 1 : 0);
+                                                + (isset($row['is_show_on_strip']) ? 1 : 0)
+                                                + (! empty($row['delete_url']) ? 1 : 0);
                                         @endphp
                                         <div class="table-actions {{ $actionsAlign }} {{ $actionCount >= 3 ? 'table-actions--multi' : '' }}">
                                             @if ($rowHref)
@@ -83,6 +84,13 @@
                                                     $isEditAction = (bool) preg_match('#^/admin/(products|categories|discountCodes|vouchers|cities|type|guides)/edit|^/admin/edit/#', $rowPath);
                                                 @endphp
                                                 <x-admin.view-link :href="$rowHref" :label="$isEditAction ? __('table.edit') : __('table.view')" />
+                                            @endif
+
+                                            @if (! empty($row['delete_url']))
+                                                <form method="POST" action="{{ $row['delete_url'] }}" class="table-actions-form" data-admin-confirm-danger="1">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger">{{ __('table.delete') }}</button>
+                                                </form>
                                             @endif
 
                                             @php $isProductRow = isset($row['is_highest']); @endphp

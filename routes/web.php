@@ -134,6 +134,11 @@ Route::middleware(['admin'])->group(function () {
         Route::get('/admin/contact/{id}', [ContactController::class, 'open'])->whereNumber('id')->name('admin.contact.show');
     });
 
+    Route::middleware('admin.can:messages_delete')->group(function () {
+        Route::post('/admin/contact/delete-all', [ContactController::class, 'deleteAll'])->name('admin.contact.deleteAll');
+        Route::post('/admin/contact/delete/{id}', [ContactController::class, 'delete'])->whereNumber('id')->name('admin.contact.delete');
+    });
+
     Route::middleware('admin.can:customers')->group(function () {
         Route::get('admin/users/list', [userController::class, 'list'])->name('users.list');
         Route::get('/admin/user/edit/{id}', [AdminController::class, 'userShow'])->name('user.show');

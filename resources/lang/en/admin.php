@@ -19,6 +19,7 @@ return [
     'confirm_logout' => 'Log out of the admin panel?',
     'confirm_status' => 'Change this status?',
     'confirm_delete' => 'Delete this item? This cannot be undone.',
+    'confirm_delete_all_messages' => 'Delete all contact messages? This cannot be undone.',
     'confirm_order_status' => 'Update this order’s status?',
     'confirm_add_size' => 'Add size ":size"?',
     'login_success' => 'Login successful.',

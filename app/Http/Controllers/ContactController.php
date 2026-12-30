@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Http\Requests\ContactRequest;
+use App\Support\AdminAccess;
+use App\Support\AdminListReturn;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -101,7 +104,33 @@ class ContactController extends Controller
             $message->save();
         }
 
-        return view('admin.contact.show', compact('message'));
+        $canDelete = AdminAccess::allows(Auth::guard('admin')->user(), 'messages_delete');
+
+        return view('admin.contact.show', compact('message', 'canDelete'));
+    }
+
+    public function delete($id)
+    {
+        $isDeleted = self::deleteRecord(Message::class, $id);
+
+        if ($isDeleted) {
+            return redirect()
+                ->to(AdminListReturn::href('messages', 'admin.contact.list'))
+                ->with('success', __('messages.deleted'));
+        }
+
+        return redirect()
+            ->route('admin.contact.list')
+            ->with('error', __('messages.delete_failed'));
+    }
+
+    public function deleteAll()
+    {
+        Message::query()->delete();
+
+        return redirect()
+            ->route('admin.contact.list')
+            ->with('success', __('messages.deleted_all'));
     }
 
     public function list(Request $request)
@@ -146,9 +175,12 @@ class ContactController extends Controller
         // Define the headers for the table
         $headers = ['ID', 'Name', 'Email', 'Phone', 'Message', 'Created At', 'Action'];
 
+        $canDelete = AdminAccess::allows(Auth::guard('admin')->user(), 'messages_delete');
+        $hasMessages = Message::query()->exists();
+
         // Prepare the rows by mapping through the types collection
-        $rows = $data->map(function ($data) {
-            return [
+        $rows = $data->map(function ($data) use ($canDelete) {
+            $row = [
                 'ID' => $data->id,
                 'Name' => $data->name,
                 'Email' => $data->email,
@@ -157,11 +189,17 @@ class ContactController extends Controller
                 'Created At' => $data->created_at->format('m/d/Y'),
                 'href' => route('admin.contact.show', $data->id),
             ];
+
+            if ($canDelete) {
+                $row['delete_url'] = route('admin.contact.delete', $data->id);
+            }
+
+            return $row;
         });
 
         $url = $this->url;
 
         // Return the view with headers and rows data
-        return view('admin.contact.list', compact('headers', 'rows', 'data', 'search', 'url'));
+        return view('admin.contact.list', compact('headers', 'rows', 'data', 'search', 'url', 'canDelete', 'hasMessages'));
     }
 }

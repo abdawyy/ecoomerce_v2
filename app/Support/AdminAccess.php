@@ -22,6 +22,7 @@ class AdminAccess
         'analytics',
         'orders',
         'messages',
+        'messages_delete',
         'customers',
         'products',
         'categories',
@@ -129,6 +130,10 @@ class AdminAccess
             'messages' => [
                 'admin.contact.list',
                 'admin.contact.show',
+            ],
+            'messages_delete' => [
+                'admin.contact.delete',
+                'admin.contact.deleteAll',
             ],
             'customers' => [
                 'users.list',

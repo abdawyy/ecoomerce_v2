@@ -19,6 +19,7 @@ return [
     'confirm_logout' => 'تسجيل الخروج من لوحة التحكم؟',
     'confirm_status' => 'تغيير هذه الحالة؟',
     'confirm_delete' => 'حذف هذا العنصر؟ لا يمكن التراجع عن ذلك.',
+    'confirm_delete_all_messages' => 'حذف كل رسائل التواصل؟ لا يمكن التراجع عن ذلك.',
     'confirm_order_status' => 'تحديث حالة هذا الطلب؟',
     'confirm_add_size' => 'إضافة المقاس ":size"؟',
     'login_success' => 'تم تسجيل الدخول بنجاح.',
