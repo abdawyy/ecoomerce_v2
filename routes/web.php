@@ -78,7 +78,7 @@ Route::get('/lang/{lang}', function ($lang) {
 
 
 Route::get('/contact', [ContactController::class, 'show'])->name('contact.show');
-Route::post('/send-contact', [ContactController::class, 'send'])->middleware('throttle:contact-form')->name('contact.send');
+Route::post('/send-contact', [ContactController::class, 'send'])->name('contact.send');
 Route::get('product/show/{id}', [ProductController::class, 'productWebShow'])->name('product.show');
 Route::get('p/{slug}', [ProductController::class, 'productBySlug'])->name('product.slug');
 Route::get('/sitemap.xml', [SeoPublicController::class, 'sitemap'])->name('sitemap');

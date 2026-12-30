@@ -26,12 +26,14 @@ class ContactController extends Controller
     public function send(ContactRequest $request)
     {
         $data = $request->safe()->only(['name', 'email', 'phone', 'message']);
+        $ipKey = 'contact-send:'.$request->ip();
 
-        if (RateLimiter::tooManyAttempts('contact-mail', 20)) {
+        if (RateLimiter::tooManyAttempts($ipKey, 3) || RateLimiter::tooManyAttempts('contact-mail', 20)) {
             return back()->withInput()->withErrors(['message' => __('web.contact_limited')]);
         }
 
         Message::storeFromRequest($data);
+        RateLimiter::hit($ipKey, 600);
         RateLimiter::hit('contact-mail', 3600);
 
         try {

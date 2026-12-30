@@ -86,6 +86,20 @@ class ContactFormProtectionTest extends TestCase
         $this->assertCount(0, $this->sentRecipients());
     }
 
+    public function test_failed_attempts_do_not_block_the_form(): void
+    {
+        $this->enableCaptcha();
+
+        for ($i = 1; $i <= 4; $i++) {
+            $this->from(route('contact.show'))
+                ->post(route('contact.send'), $this->validPayload())
+                ->assertRedirect(route('contact.show'))
+                ->assertSessionHasErrors('g-recaptcha-response');
+        }
+
+        $this->assertSame(0, Message::query()->count());
+    }
+
     public function test_fourth_request_from_the_same_ip_within_ten_minutes_is_blocked(): void
     {
         for ($i = 1; $i <= 3; $i++) {
