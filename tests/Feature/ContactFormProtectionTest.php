@@ -69,6 +69,15 @@ class ContactFormProtectionTest extends TestCase
             ->assertRedirect(route('contact.show'))
             ->assertSessionHasErrors('phone');
 
+        $this->get(route('contact.show'))
+            ->assertOk()
+            ->assertSee('name="phone"', false)
+            ->assertSee('is-invalid', false)
+            ->assertSee('text-danger small', false)
+            ->assertSee(__('web.contact_phone_invalid'))
+            ->assertDontSee('contact-errors', false)
+            ->assertDontSee('toastr.error', false);
+
         $this->assertSame(0, Message::query()->count());
     }
 

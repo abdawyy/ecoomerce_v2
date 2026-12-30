@@ -89,14 +89,14 @@
             }
         @endif
 
-        @if(session('error'))
+        @if(session('error') && ! request()->routeIs('contact.show'))
             if (!window.__flashShown.error) {
                 toastr.error(@json(session('error')));
                 window.__flashShown.error = true;
             }
         @endif
 
-        @if($errors->any())
+        @if($errors->any() && ! request()->routeIs('contact.show'))
             @foreach ($errors->all() as $error)
                 if (!window.__flashShown['err_{{ md5($error) }}']) {
                     toastr.error(@json($error));
