@@ -18,7 +18,7 @@ class ContactRequest extends FormRequest
         return [
             'name' => 'required|string|max:255',
             'email' => 'required|email',
-            'phone' => 'required|string|max:20',
+            'phone' => ['required', 'string', 'regex:/^01[0125][0-9]{8}$/'],
             'message' => 'required|string|max:2000',
             'hp_token' => 'nullable|string|max:0',
             'g-recaptcha-response' => app(ContactFormGuard::class)->required($this) ? 'required|string' : 'nullable|string',
@@ -47,6 +47,8 @@ class ContactRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'phone.required' => __('web.contact_phone_invalid'),
+            'phone.regex' => __('web.contact_phone_invalid'),
             'hp_token.max' => __('web.contact_rejected'),
             'g-recaptcha-response.required' => __('web.contact_captcha'),
         ];

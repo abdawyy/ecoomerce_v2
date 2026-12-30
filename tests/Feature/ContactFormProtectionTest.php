@@ -60,6 +60,18 @@ class ContactFormProtectionTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_invalid_phone_number_is_rejected(): void
+    {
+        $this->from(route('contact.show'))
+            ->post(route('contact.send'), $this->validPayload([
+                'phone' => '14333108',
+            ]))
+            ->assertRedirect(route('contact.show'))
+            ->assertSessionHasErrors('phone');
+
+        $this->assertSame(0, Message::query()->count());
+    }
+
     public function test_filled_hidden_field_is_rejected(): void
     {
         $this->from(route('contact.show'))

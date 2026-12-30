@@ -114,7 +114,7 @@
             @endif
             <input type="text" name="name" placeholder="{{ __('web.name_placeholder') }}" value="{{ old('name') }}" required>
             <input type="email" name="email" placeholder="{{ __('web.email_placeholder') }}" value="{{ old('email') }}" required>
-            <input type="tel" name="phone" placeholder="{{ __('web.phone') }}" value="{{ old('phone') }}" required>
+            <input type="tel" name="phone" placeholder="{{ __('web.contact_phone_placeholder') }}" value="{{ old('phone') }}" inputmode="numeric" maxlength="11" pattern="01[0125][0-9]{8}" title="{{ __('web.contact_phone_invalid') }}" required>
             <textarea name="message" rows="5" placeholder="{{ __('web.message_placeholder') }}" required>{{ old('message') }}</textarea>
             <div class="contact-hp" aria-hidden="true">
                 <label for="hp_token">Leave blank</label>

@@ -61,6 +61,8 @@ return [
   'msg_privacy' => 'Here you can put the content of your Privacy Policy in English.',
   'msg_terms' => 'Here you can put the content of your Terms and Conditions in English.',
   'message_sent_successfully' => 'Your message has been sent successfully.',
+  'contact_phone_invalid' => 'Enter a valid Egyptian mobile number (01 followed by 10 digits, e.g. 01012345678).',
+  'contact_phone_placeholder' => '01012345678',
   'contact_captcha' => 'Please confirm that you are not a robot.',
   'contact_rejected' => 'This message could not be sent.',
   'contact_limited' => 'Too many messages were sent. Please try again later.',
