@@ -9,6 +9,7 @@ return [
 
     // UI
     'home' => 'الرئيسية',
+    'too_many_attempts' => 'استنى دقيقة، وبعدين حاول تاني.',
     'nav_men' => 'رجال',
     'nav_women' => 'نساء',
     'shop_men_collection' => 'تسوّق مجموعة الرجال',

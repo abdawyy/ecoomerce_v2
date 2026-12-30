@@ -12,6 +12,7 @@ use App\Services\GuestCartMergeService;
 use App\Services\SeoService;
 use App\Support\OrderStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\Concerns\CreatesStorefrontCatalog;
 use Tests\TestCase;
 
@@ -439,5 +440,48 @@ class StorefrontCheckoutFixesTest extends TestCase
         $actions = substr($html, (int) strpos($html, 'cart-item-actions'));
         $this->assertStringContainsString('cart-delete-form', $actions);
         $this->assertStringContainsString('fa-trash-can', $actions);
+    }
+
+    public function test_checkout_order_limit_returns_to_payment_with_a_message(): void
+    {
+        Cache::flush();
+
+        $payload = [
+            'checkout_token' => 'tok-limit',
+            'payment_method' => 'cash',
+        ];
+
+        for ($i = 1; $i <= 30; $i++) {
+            $this->from(route('checkout.payment'))
+                ->post(route('checkout.order'), $payload)
+                ->assertRedirect();
+        }
+
+        $this->get('/lang/ar');
+
+        $response = $this->from(route('checkout.payment'))
+            ->post(route('checkout.order'), $payload);
+
+        $response->assertRedirect(route('checkout.payment'))
+            ->assertSessionHas('error', trans('checkout.too_many_attempts', [], 'ar'));
+        $this->assertStringNotContainsString('TOO MANY REQUESTS', $response->getContent());
+
+        $product = $this->makeProduct();
+        $size = $this->makeSize($product);
+        $city = $this->makeCity();
+
+        $this->withSession([
+            'cart' => $this->guestCartPayload($product, $size, 1),
+            'checkout_details' => [
+                'full_name' => 'Nour Gaser',
+                'address_line1' => '12 Nile St',
+                'city' => $city->id,
+                'phone_number' => '01012345678',
+            ],
+            'error' => __('checkout.too_many_attempts'),
+        ])->get(route('checkout.payment'))
+            ->assertOk()
+            ->assertSee(__('checkout.too_many_attempts'))
+            ->assertDontSee('TOO MANY REQUESTS');
     }
 }

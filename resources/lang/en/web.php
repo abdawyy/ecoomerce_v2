@@ -4,6 +4,7 @@ return [
   'description' => 'Shop modest clothing from True Label Egypt.',
   'keywords' => 'true label egypt, truelabelegypt, fashion, modest, women, dress',
   'home' => 'Home',
+  'too_many_attempts' => 'Please wait a minute, then try again.',
   'nav_men' => 'Men',
   'nav_women' => 'Women',
   'shop_men_collection' => 'Shop Men collection',
